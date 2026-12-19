@@ -2,7 +2,7 @@
 
 Base: `https://<host>/v1`. Corpo e respostas em JSON (`application/json`), exceto erros (`application/problem+json`).
 
-> **Status:** especificação do design. Mudanças são esperadas antes da `v1.0`. Um arquivo OpenAPI (`openapi.yaml`) será gerado a partir desta especificação e validado no CI.
+> **Status:** especificação do design. Mudanças são esperadas antes da `v1.0`. O contrato legível por máquina está em [`openapi.yaml`](../openapi.yaml) (cobre só o que já está implementado; webhooks, `correlation_id` e `ref` são da fase 1.5).
 
 ## Princípios de design
 

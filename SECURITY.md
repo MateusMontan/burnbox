@@ -2,14 +2,14 @@
 
 ## Status do projeto
 
-O burnbox está em **fase de design e não passou por auditoria externa**. Não use para proteger segredos reais até existir uma release que declare o contrário explicitamente.
+O burnbox é um **MVP pré-1.0 que não passou por auditoria externa** (só por uma [revisão do próprio autor](docs/SECURITY_REVIEW.md)). Não use para proteger segredos reais até existir uma release que declare o contrário explicitamente.
 
 ## Como reportar uma vulnerabilidade
 
 **Não abra uma issue pública.** Use o canal privado:
 
 1. No GitHub, vá em **Security → Report a vulnerability** (Private vulnerability reporting) deste repositório.
-2. Se isso não estiver disponível, entre em contato com os mantenedores pelo e-mail indicado no perfil do repositório.
+2. Se isso não estiver disponível, abra uma issue pública **sem detalhes técnicos** pedindo um contato privado (por exemplo: "tenho um relato de segurança"), e o mantenedor responderá com um canal.
 
 Inclua, se possível: versão ou commit, descrição do problema, passos para reproduzir e impacto estimado. Sugestão de correção é bem-vinda, mas opcional.
 
