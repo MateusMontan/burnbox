@@ -52,8 +52,8 @@ Lista de tudo o que queremos fazer, em ordem. Legenda: `[x]` feito e testado · 
 - [x] `openapi.yaml` (só o implementado; ainda sem validação automática no CI)
 - [x] `Dockerfile` mínimo (imagem de 22 MB, usuário sem privilégios, testada localmente com `/healthz`)
 - [x] `LICENSE` (Apache-2.0), `git init` e primeiro commit local
-- [ ] Repositório no GitHub criado e proteções ligadas: Dependabot, secret scanning, push protection, private vulnerability reporting, branch `main` protegido ([DEVELOPMENT](DEVELOPMENT.md#publicando-no-github))
-- [ ] Primeira execução do CI e correção do que falhar
+- [x] Repositório público no GitHub com proteções: Dependabot, secret scanning, push protection, relato privado de vulnerabilidade, CodeQL e `main` protegida (CI verde obrigatório) ([DEVELOPMENT](DEVELOPMENT.md#publicando-no-github))
+- [x] Primeira execução do CI e correção do que falhou
 - [x] Revisão de segurança do código e correções: 6 achados corrigidos, `govulncheck` e `gosec` limpos ([SECURITY_REVIEW](SECURITY_REVIEW.md)). **Foi feita pelo próprio autor do código**; a revisão independente segue na Fase 4
 - [x] Cobertura de `internal/seal` em 91%
 - [~] Fuzzing no CI: 30 s e 20 s por execução (curto); contínuo/longo ainda por fazer

@@ -9,7 +9,7 @@ O burnbox é um **MVP pré-1.0 que não passou por auditoria externa** (só por 
 **Não abra uma issue pública.** Use o canal privado:
 
 1. No GitHub, vá em **Security → Report a vulnerability** (Private vulnerability reporting) deste repositório.
-2. Se isso não estiver disponível, abra uma issue pública **sem detalhes técnicos** pedindo um contato privado (por exemplo: "tenho um relato de segurança"), e o mantenedor responderá com um canal.
+2. Se isso não funcionar, abra uma issue pública **sem detalhes técnicos** pedindo um contato privado (por exemplo: "tenho um relato de segurança"), e o mantenedor responderá com um canal.
 
 Inclua, se possível: versão ou commit, descrição do problema, passos para reproduzir e impacto estimado. Sugestão de correção é bem-vinda, mas opcional.
 
