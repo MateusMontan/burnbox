@@ -1,0 +1,5 @@
+# Finais de linha consistentes entre Windows e Linux (o CI roda em Linux).
+* text=auto eol=lf
+
+# Os vetores de teste são um contrato entre linguagens: nunca alterar finais de linha.
+testdata/vectors.json -text

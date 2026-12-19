@@ -1,0 +1,24 @@
+# binários e artefatos de build
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.*
+
+# banco de dados local e variáveis de ambiente (podem conter dados sensíveis)
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+!.env.example
+
+# fuzzing: entradas que reproduzem falhas ficam em testdata/fuzz e DEVEM ser versionadas;
+# o cache local do fuzzer não
+**/fuzz-cache/
+
+# editores
+.idea/
+.vscode/
+*.swp

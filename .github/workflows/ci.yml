@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Princípio do menor privilégio: o CI só lê o repositório.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # TODO: fixar as actions por SHA de commit (mais seguro que tags móveis).
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build
+        run: go build ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Testes (com detector de corrida)
+        run: go test -race -count=1 -cover ./...
+      - name: go.mod e go.sum consistentes
+        run: |
+          go mod tidy
+          git diff --exit-code go.mod go.sum
+
+  vulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  # Ainda por fazer (ver docs/ROADMAP.md): golangci-lint (com gosec), CodeQL,
+  # fuzzing curto no PR e verificação de cobertura mínima.

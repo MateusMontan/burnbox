@@ -1,0 +1,104 @@
+# Roadmap
+
+Lista de tudo o que queremos fazer, em ordem. Legenda: `[x]` feito e testado · `[~]` escrito, ainda **não executado/validado** · `[ ]` a fazer.
+
+## Regras de condução
+
+1. **O burnbox é terminado primeiro** (Fases 0 e 1). Integrações só começam depois.
+2. **Integrações só em projetos já concluídos.** Projetos em desenvolvimento entram na lista como *pendentes*, até serem concluídos.
+3. Cada integração passa por um **portão de decisão**: existe um dado sensível real para entregar? Se não, não integra ([INTEGRATIONS §1](INTEGRATIONS.md#1-princípios)).
+4. Nenhuma fase começa antes de a anterior estar testada.
+
+---
+
+## Fase 0: Design
+- [x] Escopo, modelo de ameaças, criptografia, API e arquitetura documentados
+- [x] Plano de integrações documentado ([INTEGRATIONS](INTEGRATIONS.md))
+- [x] Go instalado
+- [ ] Revisão crítica dos documentos (por você e, idealmente, por alguém de fora)
+
+## Fase 1: MVP, o burnbox em si (segredo de uso único)
+
+**Base**
+- [x] Módulo Go, estrutura de pastas, `.gitignore`
+- [x] `internal/format`: constantes e validação do cabeçalho do payload (sem criptografia, compartilhado por servidor e cliente)
+
+**Criptografia**
+- [x] `internal/seal`: Seal/Open (XChaCha20-Poly1305, HKDF, padding, Argon2id opcional)
+- [x] Testes: ida e volta, adulteração de cada byte, truncamento, versão/flags, senha, unicidade de nonce, mensagens de erro sem segredos
+- [x] Fuzzing do `Open` e do `Parse` (executado por 15 s e 10 s, sem falhas; falta rodar por mais tempo)
+- [x] **Vetores de teste** (`testdata/vectors.json`, com casos negativos) e formato v1 congelado ([ADR-013](DECISIONS.md#adr-013-vetores-de-teste-como-contrato-entre-linguagens))
+- [x] `internal/link`: montar e interpretar o link (`id` + `#K`)
+
+**Servidor**
+- [x] `internal/store`: SQLite, consumo atômico (testado com 60 goroutines), expiração, cota total, `Peek`
+- [x] `internal/ratelimit` e detecção do IP do cliente com proxies confiáveis
+- [x] `internal/config`: variáveis de ambiente validadas
+- [x] `internal/api`: endpoints, erros RFC 9457, cabeçalhos de segurança, logs sem dados sensíveis
+- [x] `cmd/burnboxd`: timeouts, encerramento limpo, limpeza de expirados, TLS opcional (TLS em si ainda não foi exercitado com um certificado real)
+
+**Cliente**
+- [x] `internal/client`: chamadas à API (sem seguir redirecionamentos, HTTPS obrigatório fora de localhost)
+- [x] `cmd/burnbox`: `create`, `read`, `version`; senha por prompt ou variável de ambiente (o prompt interativo em terminal real ainda não foi testado à mão; os testes usam um prompt simulado)
+
+**Qualidade e publicação**
+- [x] Teste ponta a ponta: criar → ler → segunda leitura falha; servidor nunca recebe texto claro, senha nem chave
+- [x] Teste de concorrência: só as leituras permitidas vencem
+- [ ] Teste com `-race` (precisa de gcc no Windows; fica para o CI em Linux)
+- [x] Regra de arquitetura verificada por teste: o servidor não depende de `internal/seal` ([ADR-015](DECISIONS.md#adr-015-pacote-format-separado-sem-criptografia))
+- [~] CI (GitHub Actions): build, vet, test -race, govulncheck, consistência do `go.mod` (escrito, nunca executado)
+- [ ] CI: golangci-lint (com gosec), CodeQL, cobertura mínima, fuzzing curto
+- [ ] OpenAPI validado
+- [~] `Dockerfile` mínimo (escrito, nunca construído)
+- [x] `LICENSE` (Apache-2.0), `git init` e primeiro commit local
+- [ ] Repositório no GitHub criado e proteções ligadas: Dependabot, secret scanning, push protection, private vulnerability reporting, branch `main` protegido ([DEVELOPMENT](DEVELOPMENT.md#publicando-no-github))
+- [ ] Primeira execução do CI e correção do que falhar
+- [x] Revisão de segurança do código e correções: 6 achados corrigidos, `govulncheck` e `gosec` limpos ([SECURITY_REVIEW](SECURITY_REVIEW.md)). **Foi feita pelo próprio autor do código**; a revisão independente segue na Fase 4
+- [ ] Cobertura de `internal/seal` de 86% para 90% (injetar o gerador aleatório para testar as falhas)
+- [ ] Fuzzing contínuo no CI (hoje só rodou 90 s e 60 s, sem falhas)
+- [ ] Teste manual do prompt de senha e do TLS em máquina real
+- [ ] Release `v0.1.0` com checksums e SBOM
+
+## Fase 1.5: Integrações
+
+Só começa com a Fase 1 concluída.
+
+**Infraestrutura no burnbox (pré-requisito de todas)**
+- [ ] `correlation_id` e `ref` (HMAC) na API ([ADR-012](DECISIONS.md#adr-012-ref-derivado-por-hmac-em-vez-do-id-nos-webhooks))
+- [ ] Webhooks assinados com `webhook_outbox` transacional, retry e `event_id` ([API: Webhooks](API.md#webhooks))
+- [ ] Cliente Go público (`pkg/burnbox`)
+- [ ] Um token de criação por cliente integrado, revogável
+
+**Projetos concluídos (podem receber a integração)**
+- [ ] `formulario-planilha-whatsapp`: **portão de decisão** (o fluxo entrega dado sensível por WhatsApp?). Se sim: cliente TypeScript passando nos vetores de teste, sem modo com senha por causa do limite de memória do Worker
+- [ ] `modelo-relatorio-qa-ux`: sem código; apenas adicionar ao modelo a orientação de entregar credenciais de teste por link de uso único ([INTEGRATIONS §7](INTEGRATIONS.md#7-fluxo-pessoal-modelo-relatorio-qa-ux))
+
+**Projetos em desenvolvimento (pendentes até concluírem)**
+- [ ] `credit-messaging`, parte 1: endpoint `POST /api/webhooks/burnbox` → outbox → `audit.q` → MongoDB (validar o `Topology.php` antes)
+- [ ] `credit-messaging`, parte 2: cliente PHP (libsodium) passando nos vetores; consumer de notificação envia link de uso único
+- [ ] `credit-messaging`: adicionar o `burnboxd` ao `docker-compose.yml`
+
+**Avaliados e sem aplicação por enquanto**
+`barbearia-navalha-de-ouro`, `agenda-laravel-vue`, `dashboard-vendas-python` ([INTEGRATIONS §8](INTEGRATIONS.md#8-projetos-sem-encaixe-natural)).
+
+## Fase 2: Pós-quântico híbrido e identidades
+- [ ] Par de chaves do destinatário (X25519 + ML-KEM-768) e comando `burnbox keygen`
+- [ ] `burnbox send --to <chave pública>`: envelopamento híbrido (ver [CRYPTOGRAPHY §6](CRYPTOGRAPHY.md#6-onde-entra-a-criptografia-pós-quântica))
+- [ ] Avaliar assinaturas (ML-DSA) para autenticar o remetente
+- [ ] Payload `v2` com `id` no AAD ([ADR-006](DECISIONS.md#adr-006-id-fora-do-aad))
+- [ ] Revisão externa do desenho criptográfico
+- [ ] Caso de uso `landing-contabilidade`: clientes enviam documentos à chave pública do escritório (exige payloads maiores; ver [INTEGRATIONS §6](INTEGRATIONS.md#6-landing-contabilidade-futuro))
+
+## Fase 3: Conforto de uso
+- [ ] Interface web mínima, com CSP estrita e sem dependências de terceiros
+- [ ] Segredos maiores via cifragem em blocos
+- [ ] Guia de implantação
+- [ ] Documentação em inglês
+
+## Fase 4: Maturidade
+- [ ] Auditoria de segurança independente
+- [ ] Builds reproduzíveis verificados por terceiros
+- [ ] Possível cofre completo (contas, coleções), tratado como projeto à parte
+
+## Ideias não comprometidas
+Integração com gerenciadores de CI/CD para injetar segredos temporários, PostgreSQL como armazenamento alternativo, métricas Prometheus.

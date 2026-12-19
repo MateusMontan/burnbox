@@ -1,0 +1,95 @@
+# Registro de decisões (ADRs)
+
+Cada entrada explica **o que foi decidido, por quê, e o que foi descartado**. Se uma decisão mudar, não apague: adicione uma nova entrada que a substitui e marque a antiga como *substituída*.
+
+Formato: Contexto → Decisão → Consequências.
+
+---
+
+## ADR-001: Cifrar no cliente (zero-knowledge)
+
+**Contexto.** Se o servidor cifrasse, veria o texto claro; um vazamento ou operador malicioso exporia tudo.
+**Decisão.** Toda a cifragem e decifragem acontecem na CLI. O servidor guarda um blob opaco.
+**Consequências.** (+) Vazamento de banco não expõe segredos. (−) Não há "recuperar senha": perdeu o link, perdeu o segredo. (−) A interface web futura exige confiar no JavaScript entregue pelo servidor ([THREAT_MODEL T10](THREAT_MODEL.md)), por isso a CLI é a referência.
+
+## ADR-002: Chave no fragmento da URL
+
+**Contexto.** O destinatário precisa receber a chave sem que o servidor a veja.
+**Decisão.** `https://host/s/<id>#<K>`. O fragmento não é enviado em requisições HTTP nem no `Referer`.
+**Descartado.** Enviar a chave por canal separado obrigatório (pior usabilidade); derivar a chave só de senha (depende totalmente da qualidade da senha).
+
+## ADR-003: XChaCha20-Poly1305 como cifra
+
+**Contexto.** Precisamos de AEAD com baixo risco de erro de uso.
+**Decisão.** XChaCha20-Poly1305 (`x/crypto/chacha20poly1305.NewX`) com nonce aleatório de 24 bytes.
+**Descartado.** AES-256-GCM: excelente, mas o nonce de 12 bytes aleatório tem limite de segurança por chave e uma repetição é catastrófica. Como a chave aqui é nova a cada segredo o risco seria baixo, mas XChaCha elimina a classe inteira de problema sem custo relevante.
+
+## ADR-004: Argon2id para a senha opcional
+
+**Decisão.** `time=3, memory=64 MiB, parallelism=4`, saída de 32 bytes (RFC 9106, segunda recomendação).
+**Descartado.** PBKDF2 (barato em GPU), scrypt (aceitável, mas Argon2id é o padrão atual recomendado pela OWASP e pela RFC 9106).
+**Consequências.** Derivar a chave leva centenas de milissegundos e 64 MiB de RAM no cliente. Aceitável para uso interativo.
+
+## ADR-005: Consumir com `POST`, nunca `GET`
+
+**Contexto.** Chats e e-mails fazem `GET` automático em links para gerar prévia. Se `GET` consumisse o segredo, ele seria destruído antes do destinatário.
+**Decisão.** Ler = `POST /v1/secrets/{id}/consume`.
+**Consequências.** (+) Prévias não gastam o segredo. (−) Não dá para "abrir no navegador" sem JavaScript, o que é aceitável.
+
+## ADR-006: `id` fora do AAD
+
+**Contexto.** O `id` é gerado pelo servidor *depois* de a cifragem terminar, então não pode ser autenticado junto do texto cifrado.
+**Decisão.** O AAD é só `"burnbox/v1"` + flags.
+**Consequências.** Um servidor malicioso poderia entregar o payload de *outro* segredo para um `id` diferente. O destinatário não conseguiria decifrar (chave diferente) e o ataque não revela nada, apenas causa falha. Alternativa para a `v2`: o cliente gera o `id` e o inclui no AAD.
+
+## ADR-007: SQLite em Go puro (`modernc.org/sqlite`)
+
+**Decisão.** Um arquivo, sem CGO, compilação cruzada simples, binário estático.
+**Descartado.** PostgreSQL (infraestrutura extra sem benefício no MVP); `mattn/go-sqlite3` (exige CGO e compilador C). A interface `Store` permite trocar depois.
+
+## ADR-008: Biblioteca padrão antes de frameworks
+
+**Decisão.** `net/http` com `ServeMux`, `log/slog`, `flag`. Sem `gin`, `chi`, `cobra`.
+**Motivo.** São três rotas e dois comandos. Menos dependências significam menos superfície de ataque na cadeia de suprimentos e menos código para entender e auditar.
+
+## ADR-009: Híbrido pós-quântico apenas na fase 2
+
+**Contexto.** No MVP a chave não passa por criptografia de chave pública, então não há o que migrar. O TLS já é híbrido por padrão no Go ≥ 1.24.
+**Decisão.** Introduzir X25519 + ML-KEM-768 somente quando existir o modo "destinatário com chave pública".
+**Motivo.** Não adicionar PQC por enfeite; cada peça criptográfica nova é nova superfície de erro.
+
+## ADR-010: Sem contas de usuário no MVP
+
+**Decisão.** Sem cadastro, login ou senhas de usuário no servidor. A criação pode ser protegida por um token estático do operador.
+**Motivo.** Contas trazem armazenamento de credenciais, recuperação de senha e muito mais superfície. Primeiro fazemos uma coisa bem feita.
+
+## ADR-011: Integrar por API REST e webhook, não por broker
+
+**Contexto.** O autor mantém outros projetos (por exemplo, o `credit-messaging`, que usa RabbitMQ) e quer que conversem com o burnbox. Ver [INTEGRATIONS](INTEGRATIONS.md).
+**Decisão.** O burnbox expõe apenas API REST e **webhooks assinados**. Quem recebe o webhook decide se o transforma em mensagem de fila.
+**Descartado.** Publicar direto no RabbitMQ/Kafka a partir do `burnboxd`: tornaria um broker dependência obrigatória, acoplaria o burnbox a um projeto específico e adicionaria uma biblioteca de mensageria ao binário.
+**Consequências.** (+) O burnbox continua um binário único e independente; (+) funciona com qualquer linguagem. (−) Entrega *at-least-once* exige receptor idempotente (o credit-messaging já tem esse padrão).
+
+## ADR-012: `ref` derivado por HMAC em vez do `id` nos webhooks
+
+**Contexto.** O `id` do segredo é a "chave do cofre": quem o possui pode consumir (e destruir) o segredo. Sistemas integrados precisam correlacionar eventos sem guardar algo com esse poder.
+**Decisão.** Webhooks e logs usam `ref = HMAC-SHA256(BURNBOX_WEBHOOK_SECRET, id)` truncado a 16 bytes. Não é reversível para o `id`.
+**Consequências.** Rotacionar o `BURNBOX_WEBHOOK_SECRET` muda os `ref` de segredos futuros; os já emitidos deixam de casar. Aceitável, pois segredos são efêmeros (TTL máximo de 7 dias).
+
+## ADR-013: Vetores de teste como contrato entre linguagens
+
+**Contexto.** Como a cifragem é zero-knowledge, cada projeto que **cria** segredos implementa o formato v1 na sua linguagem (PHP, TypeScript...). Um erro sutil produz payloads que a CLI não consegue abrir, ou, pior, enfraquece a cifragem sem sinal visível.
+**Decisão.** O repositório mantém `testdata/vectors.json` (entradas fixas e saídas esperadas, inclusive casos negativos). Todo cliente precisa passá-los antes de ser usado.
+**Consequências.** O formato v1 fica congelado: qualquer mudança exige novo número de versão e novos vetores.
+
+## ADR-014: Consulta não destrutiva (`GET /v1/secrets/{id}`) antes de consumir
+
+**Contexto.** Se o segredo tem senha e o destinatário não a tem à mão, consumir primeiro significa perder o segredo para sempre. O servidor só descobre o byte de flags olhando o payload, e o cliente só o descobre consumindo.
+**Decisão.** Uma rota `GET` não destrutiva devolve `password_required`, `views_remaining` e `expires_at`. A CLI sempre a chama antes de consumir e só gasta a leitura depois de ter a senha.
+**Consequências.** (+) Nenhum segredo se perde por esquecer a senha. (+) Seguro para bots, pois não altera estado. (−) Quem tem o `id` aprende que ele existe, o que não importa: o `id` tem 128 bits e quem o possui já tem o link.
+
+## ADR-015: Pacote `format` separado, sem criptografia
+
+**Contexto.** O servidor precisa validar a *forma* do payload (versão, flags, tamanho em blocos) para recusar lixo cedo e saber se há senha, mas não pode conter código capaz de decifrar.
+**Decisão.** O layout binário vive em `internal/format`, que não importa nada criptográfico. O pacote `internal/archtest` roda `go list -deps` no servidor e **falha** se `internal/seal`, `chacha20poly1305` ou `argon2` aparecerem entre as dependências, inclusive nas dos testes.
+**Consequências.** "O servidor não consegue decifrar" deixa de ser promessa de documentação e passa a ser verificado a cada `go test`.

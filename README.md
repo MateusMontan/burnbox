@@ -1,0 +1,106 @@
+# burnbox
+
+Compartilhamento de segredos de **uso único**, com **cifragem no cliente** (zero-knowledge) e API REST, escrito em Go.
+
+Você cifra um segredo (senha, token, `.env`) no seu computador, envia só o texto cifrado para o servidor e recebe um link. Quem abrir o link lê o segredo **uma vez**; depois ele é destruído. O servidor nunca vê o conteúdo nem a chave.
+
+> ⚠️ **Status: Fase 1 (MVP) com o código escrito e testado, ainda sem publicação.**
+> O código **não passou por auditoria externa** e partes dele (CI, Docker, TLS real, prompt de senha em terminal real) ainda não foram validadas. Não use para proteger segredos reais até que isso mude. Veja [SECURITY.md](SECURITY.md) e o [ROADMAP](docs/ROADMAP.md).
+
+## Experimentar (localmente)
+
+Requer Go 1.26 ou superior ([DEVELOPMENT](docs/DEVELOPMENT.md)).
+
+```powershell
+go build -o bin\burnboxd.exe ./cmd/burnboxd
+go build -o bin\burnbox.exe  ./cmd/burnbox
+
+$env:BURNBOX_ADDR = "127.0.0.1:8080"
+.\bin\burnboxd.exe                                   # servidor (deixe rodando)
+```
+
+Em outro terminal:
+
+```powershell
+"meu segredo" | .\bin\burnbox.exe create --server http://127.0.0.1:8080 --trim
+# imprime um link como http://127.0.0.1:8080/s/<id>#<chave>
+
+.\bin\burnbox.exe read -                              # cole o link; o segredo aparece UMA vez
+```
+
+Com senha extra: `create --password-prompt` (a senha vai por outro canal). Veja `burnbox help`.
+
+---
+
+## Como funciona (em 30 segundos)
+
+```
+ Remetente (CLI)                         Servidor burnbox                Destinatário (CLI)
+ ───────────────                         ────────────────                ──────────────────
+ 1. gera chave K aleatória (32 bytes)
+ 2. cifra o segredo com K
+ 3. envia SÓ o texto cifrado  ───────►   guarda cifrado + validade
+                              ◄───────   devolve um id
+ 4. monta o link:
+    https://host/s/<id>#<K>
+ 5. manda o link por outro canal ─────────────────────────────────────►  6. separa id e K
+                                                                         7. pede o cifrado ao servidor
+                                         entrega e APAGA  ◄──────────    (POST .../consume)
+                                                                         8. decifra com K localmente
+```
+
+A chave `K` fica depois do `#` (o *fragmento* da URL). Por definição do protocolo HTTP, o fragmento **nunca é enviado ao servidor**. Por isso o servidor só guarda dados que não consegue ler. Detalhes em [docs/CRYPTOGRAPHY.md](docs/CRYPTOGRAPHY.md).
+
+## O que o projeto oferece (MVP)
+
+- Criar um segredo com validade (TTL) e número máximo de leituras (padrão: 1).
+- Ler o segredo uma única vez; depois ele é apagado de forma atômica.
+- Senha opcional adicional (derivada com Argon2id) para proteger o link.
+- CLI (`burnbox`) e servidor (`burnboxd`) em binários únicos, sem dependências externas.
+- API REST documentada, com erros no formato padrão RFC 9457.
+- Armazenamento em SQLite (um arquivo).
+- Vetores de teste (`testdata/vectors.json`) para que outros projetos implementem o mesmo formato com segurança.
+
+**Logo depois do MVP (fase 1.5):** webhooks assinados, `correlation_id`, cliente Go público e a primeira integração com o `credit-messaging`. Veja [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+
+**Fora do MVP:** contas de usuário, cofre com pastas e versionamento, interface web, modo "destinatário com chave pública" (pós-quântico híbrido). Veja [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## E a parte "quântica"?
+
+Sendo direto, para não prometer demais:
+
+- **Criptografia quântica (QKD)** exige hardware óptico dedicado. Não é o que fazemos.
+- **Criptografia pós-quântica (PQC)** são algoritmos de software resistentes a computadores quânticos. É o que usamos onde faz sentido:
+  - O transporte (TLS) no Go 1.24+ já negocia por padrão a troca híbrida **X25519 + ML-KEM-768**.
+  - O modo "destinatário com chave pública" (fase 2) usará um KEM híbrido X25519 + ML-KEM-768.
+- A cifra simétrica do MVP (XChaCha20-Poly1305, chave de 256 bits) já é considerada segura contra ataques quânticos conhecidos. Detalhes e limites em [docs/CRYPTOGRAPHY.md](docs/CRYPTOGRAPHY.md#6-onde-entra-a-criptografia-pós-quântica).
+
+## Princípios
+
+1. **Nenhuma criptografia escrita por nós.** Só bibliotecas padrão do Go e `golang.org/x/crypto`. Nosso trabalho é *combinar* peças, e é aí que ficam os testes e a revisão mais cuidadosa.
+2. **O servidor não é confiável** para confidencialidade. Se o banco vazar, o atacante leva texto cifrado inútil.
+3. **Poucas dependências.** Cada uma é listada e justificada em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#5-dependências-e-por-que-cada-uma).
+4. **Honestidade sobre limites.** O que o projeto *não* protege está em [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+
+## Índice da documentação
+
+| Documento | Para que serve |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Componentes, estrutura de pastas, banco de dados, dependências |
+| [docs/CRYPTOGRAPHY.md](docs/CRYPTOGRAPHY.md) | Cada algoritmo usado, por que ele, parâmetros e formato dos dados |
+| [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Contra quem protegemos, contra quem não, e como |
+| [docs/API.md](docs/API.md) | Endpoints REST, exemplos, códigos de erro |
+| [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) | Revisão de segurança do código: achados corrigidos, riscos residuais, o que não foi verificado |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Instalar Go, compilar, testar, CI, como o código será validado |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Registro das decisões de design (ADRs) |
+| [docs/GLOSSARY.md](docs/GLOSSARY.md) | Todos os termos técnicos explicados |
+| [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) | Como o burnbox conversa com outros projetos (credit-messaging e outros), regras para quem integra |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Fases do projeto |
+| [SECURITY.md](SECURITY.md) | Como reportar vulnerabilidades |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Como contribuir |
+
+Se você quer **entender o projeto do zero**, a ordem sugerida é: este README → [GLOSSARY](docs/GLOSSARY.md) → [CRYPTOGRAPHY](docs/CRYPTOGRAPHY.md) → [THREAT_MODEL](docs/THREAT_MODEL.md) → [ARCHITECTURE](docs/ARCHITECTURE.md) → [API](docs/API.md).
+
+## Licença
+
+[Apache-2.0](LICENSE).
