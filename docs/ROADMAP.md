@@ -47,17 +47,18 @@ Lista de tudo o que queremos fazer, em ordem. Legenda: `[x]` feito e testado · 
 - [ ] Teste com `-race` (precisa de gcc no Windows; fica para o CI em Linux)
 - [x] Regra de arquitetura verificada por teste: o servidor não depende de `internal/seal` ([ADR-015](DECISIONS.md#adr-015-pacote-format-separado-sem-criptografia))
 - [~] CI (GitHub Actions): build, vet, test -race, govulncheck, consistência do `go.mod` (escrito, nunca executado)
-- [ ] CI: golangci-lint (com gosec), CodeQL, cobertura mínima, fuzzing curto
-- [ ] OpenAPI validado
-- [~] `Dockerfile` mínimo (escrito, nunca construído)
+- [x] CI: gosec, govulncheck, cobertura mínima (60%), fuzzing curto, build e teste de fumaça do Docker, actions fixadas por SHA, Dependabot
+- [ ] CI: golangci-lint e CodeQL (CodeQL exige repositório público)
+- [x] `openapi.yaml` (só o implementado; ainda sem validação automática no CI)
+- [x] `Dockerfile` mínimo (imagem de 22 MB, usuário sem privilégios, testada localmente com `/healthz`)
 - [x] `LICENSE` (Apache-2.0), `git init` e primeiro commit local
 - [ ] Repositório no GitHub criado e proteções ligadas: Dependabot, secret scanning, push protection, private vulnerability reporting, branch `main` protegido ([DEVELOPMENT](DEVELOPMENT.md#publicando-no-github))
 - [ ] Primeira execução do CI e correção do que falhar
 - [x] Revisão de segurança do código e correções: 6 achados corrigidos, `govulncheck` e `gosec` limpos ([SECURITY_REVIEW](SECURITY_REVIEW.md)). **Foi feita pelo próprio autor do código**; a revisão independente segue na Fase 4
-- [ ] Cobertura de `internal/seal` de 86% para 90% (injetar o gerador aleatório para testar as falhas)
-- [ ] Fuzzing contínuo no CI (hoje só rodou 90 s e 60 s, sem falhas)
+- [x] Cobertura de `internal/seal` em 91%
+- [~] Fuzzing no CI: 30 s e 20 s por execução (curto); contínuo/longo ainda por fazer
 - [ ] Teste manual do prompt de senha e do TLS em máquina real
-- [ ] Release `v0.1.0` com checksums e SBOM
+- [~] Release `v0.1.0`: workflow com binários e `SHA256SUMS` escrito; SBOM e assinatura ainda por fazer; a tag só deve sair depois do CI verde
 
 ## Fase 1.5: Integrações
 

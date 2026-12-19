@@ -13,13 +13,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      # TODO: fixar as actions por SHA de commit (mais seguro que tags móveis).
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      # Actions fixadas por SHA de commit (tags são móveis); o Dependabot as atualiza.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          # Última versão de PATCH da série 1.26. Usar a versão exata do go.mod
-          # (1.26.0) compilava com uma biblioteca padrão com vulnerabilidades
-          # conhecidas, e o govulncheck acusou.
+          # Última versão de PATCH da série 1.26: a versão exata do go.mod (1.26.0)
+          # tem uma biblioteca padrão com vulnerabilidades conhecidas.
           go-version: "1.26"
           check-latest: true
       - name: Build
@@ -27,25 +26,58 @@ jobs:
       - name: Vet
         run: go vet ./...
       - name: Testes (com detector de corrida)
-        run: go test -race -count=1 -cover ./...
+        run: go test -race -count=1 -coverprofile=cover.out ./...
+      - name: Cobertura mínima (60% no total)
+        run: |
+          total=$(go tool cover -func=cover.out | awk '/^total:/ {gsub("%","",$3); print $3}')
+          echo "cobertura total: ${total}%"
+          awk -v t="$total" 'BEGIN { exit (t+0 >= 60) ? 0 : 1 }'
       - name: go.mod e go.sum consistentes
         run: |
           go mod tidy
           git diff --exit-code go.mod go.sum
 
-  vulncheck:
+  fuzz:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          # Última versão de PATCH da série 1.26. Usar a versão exata do go.mod
-          # (1.26.0) compilava com uma biblioteca padrão com vulnerabilidades
-          # conhecidas, e o govulncheck acusou.
+          go-version: "1.26"
+          check-latest: true
+      - name: Fuzz curto de seal.Open
+        run: go test ./internal/seal -run '^$' -fuzz FuzzOpen -fuzztime 30s
+      - name: Fuzz curto de format.Parse
+        run: go test ./internal/format -run '^$' -fuzz FuzzParse -fuzztime 20s
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
           go-version: "1.26"
           check-latest: true
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: gosec
+        run: go run github.com/securego/gosec/v2/cmd/gosec@latest -quiet ./...
 
-  # Ainda por fazer (ver docs/ROADMAP.md): golangci-lint (com gosec), CodeQL,
-  # fuzzing curto no PR e verificação de cobertura mínima.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Construir a imagem
+        run: docker build -t burnbox:ci .
+      - name: Teste de fumaça
+        run: |
+          docker run -d --name bb -p 127.0.0.1:18080:8080 burnbox:ci
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            curl -fsS http://127.0.0.1:18080/healthz && exit 0
+            sleep 1
+          done
+          docker logs bb
+          exit 1
+
+  # Ainda por fazer (docs/ROADMAP.md): CodeQL (precisa de repositório público ou
+  # GitHub Advanced Security) e golangci-lint.

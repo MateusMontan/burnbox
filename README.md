@@ -4,12 +4,17 @@ Compartilhamento de segredos de **uso único**, com **cifragem no cliente** (zer
 
 Você cifra um segredo (senha, token, `.env`) no seu computador, envia só o texto cifrado para o servidor e recebe um link. Quem abrir o link lê o segredo **uma vez**; depois ele é destruído. O servidor nunca vê o conteúdo nem a chave.
 
-> ⚠️ **Status: Fase 1 (MVP) com o código escrito e testado, ainda sem publicação.**
-> O código **não passou por auditoria externa** e partes dele (CI, Docker, TLS real, prompt de senha em terminal real) ainda não foram validadas. Não use para proteger segredos reais até que isso mude. Veja [SECURITY.md](SECURITY.md) e o [ROADMAP](docs/ROADMAP.md).
+[![CI](https://github.com/MateusMontan/burnbox/actions/workflows/ci.yml/badge.svg)](https://github.com/MateusMontan/burnbox/actions/workflows/ci.yml)
+[![Licença](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue)](LICENSE)
+
+> ⚠️ **Status: MVP (pré-1.0), sem auditoria externa.**
+> O código tem testes, fuzzing, `govulncheck` e `gosec` limpos e uma [revisão de segurança](docs/SECURITY_REVIEW.md), mas **a revisão foi feita pelo próprio autor** e a composição criptográfica não foi auditada por terceiros. Também ainda não foram validados: TLS com certificado real e o prompt de senha em terminal real. **Não use para proteger segredos reais** até uma release declarar o contrário. Veja [SECURITY.md](SECURITY.md) e o [ROADMAP](docs/ROADMAP.md).
 
 ## Experimentar (localmente)
 
-Requer Go 1.26 ou superior ([DEVELOPMENT](docs/DEVELOPMENT.md)).
+Binários prontos (Linux, macOS, Windows) ficam nas [Releases](https://github.com/MateusMontan/burnbox/releases), com `SHA256SUMS`. Ou use Docker: `docker build -t burnbox . && docker run --rm -p 127.0.0.1:8080:8080 -v burnbox-data:/data burnbox`. A API está descrita em [openapi.yaml](openapi.yaml).
+
+Para compilar, requer Go 1.26 ou superior ([DEVELOPMENT](docs/DEVELOPMENT.md)).
 
 ```powershell
 go build -o bin\burnboxd.exe ./cmd/burnboxd
