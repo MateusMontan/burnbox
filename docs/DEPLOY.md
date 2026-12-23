@@ -71,6 +71,20 @@ sudo ./burnbox/deploy/instalar.sh
 
 Ele instala o Docker se faltar, aponta o subdomínio para o servidor, gera o token de criação, sobe a pilha e espera o certificado. Se o IP do servidor mudar, rode de novo.
 
+### Na Google Cloud
+
+A máquina `e2-micro` faz parte do nível gratuito, com condições que mudam: confira a [página oficial](https://docs.cloud.google.com/free/docs/free-cloud-features) antes. Ao criar a instância:
+
+| Campo | Escolha |
+|---|---|
+| Região | `us-west1`, `us-central1` ou `us-east1` |
+| Tipo de máquina | `e2-micro` |
+| Sistema | **Ubuntu LTS** (o padrão é Debian, que o instalador não cobre) |
+| Disco | **Disco permanente padrão** (*standard*), até 30 GB |
+| Firewall | Marque permitir tráfego HTTP e HTTPS |
+
+O endereço IPv4 externo pode ser cobrado, e o tráfego de saída gratuito é limitado. Crie um alerta de orçamento em Faturamento. Ao fim do período de teste os recursos param, a menos que você ative a conta paga, que passa a cobrar o que exceder o nível gratuito. O instalador cria swap porque a máquina tem 1 GB de RAM.
+
 ## Segurança do servidor
 
 - **Token:** sem ele qualquer pessoa na internet poderia criar segredos. O compose se recusa a subir sem um.
