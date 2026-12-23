@@ -38,7 +38,7 @@ burnbox/
 │   ├── api/            # handlers HTTP, validação, erros RFC 9457, cabeçalhos de segurança
 │   ├── store/          # interface Store + implementação SQLite (consumo atômico, expiração)
 │   ├── ratelimit/      # limitador de taxa por IP (token bucket)
-│   ├── webhook/        # (fase 1.5) entrega de eventos assinados com retry; lê a tabela webhook_outbox
+│   ├── webhook/        # entrega de eventos assinados com retry; lê a tabela webhook_outbox
 │   └── config/         # leitura e validação de variáveis de ambiente
 ├── pkg/burnbox/        # (fase 1.5) cliente Go público para outros projetos
 ├── testdata/           # vectors.json: vetores de teste para clientes em outras linguagens
@@ -87,15 +87,22 @@ CREATE TABLE secrets (
 ) STRICT;
 CREATE INDEX secrets_expires_at ON secrets(expires_at);
 
--- (fase 1.5) outbox transacional dos webhooks
-ALTER TABLE secrets ADD COLUMN correlation_id TEXT;   -- opaco, ≤ 64 caracteres, opcional
+-- webhooks: colunas novas em secrets (um banco antigo é completado ao abrir)
+ALTER TABLE secrets ADD COLUMN ref            TEXT NOT NULL DEFAULT '';
+ALTER TABLE secrets ADD COLUMN correlation_id TEXT NOT NULL DEFAULT '';  -- opaco, ≤ 64 caracteres
 
+-- outbox transacional: só existe com BURNBOX_WEBHOOK_URL definida
 CREATE TABLE webhook_outbox (
-  event_id     TEXT    PRIMARY KEY,
-  body         BLOB    NOT NULL,        -- JSON já montado (sem conteúdo do segredo)
-  attempts     INTEGER NOT NULL DEFAULT 0,
-  next_try_at  INTEGER NOT NULL,
-  status       TEXT    NOT NULL CHECK (status IN ('pending','sent','failed'))
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id        TEXT    NOT NULL UNIQUE,
+  type            TEXT    NOT NULL,
+  occurred_at     INTEGER NOT NULL,
+  ref             TEXT    NOT NULL,
+  correlation_id  TEXT    NOT NULL,
+  views_remaining INTEGER NOT NULL,
+  attempts        INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at INTEGER NOT NULL,
+  failed          INTEGER NOT NULL DEFAULT 0   -- entregue = linha apagada
 ) STRICT;
 ```
 

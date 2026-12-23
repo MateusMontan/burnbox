@@ -18,6 +18,7 @@ import (
 	"github.com/MateusMontan/burnbox/internal/config"
 	"github.com/MateusMontan/burnbox/internal/store"
 	"github.com/MateusMontan/burnbox/internal/web"
+	"github.com/MateusMontan/burnbox/internal/webhook"
 )
 
 func main() {
@@ -34,7 +35,11 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	st, err := store.OpenSQLite(cfg.DBPath, cfg.MaxTotalBytes)
+	var storeOpts []store.Option
+	if cfg.WebhookURL != "" {
+		storeOpts = append(storeOpts, store.WithEvents())
+	}
+	st, err := store.OpenSQLite(cfg.DBPath, cfg.MaxTotalBytes, storeOpts...)
 	if err != nil {
 		return err
 	}
@@ -44,6 +49,19 @@ func run() error {
 	defer stop()
 
 	go reapExpired(ctx, st, log)
+
+	if cfg.WebhookURL != "" {
+		if cfg.WebhookAllowHTTP {
+			log.Warn("BURNBOX_WEBHOOK_ALLOW_HTTP ligado: os avisos podem trafegar sem TLS; use só em rede local")
+		}
+		worker := webhook.NewWorker(webhook.Options{
+			Queue: st, URL: cfg.WebhookURL, Secret: []byte(cfg.WebhookSecret), Logger: log,
+		})
+		done := make(chan struct{})
+		go func() { defer close(done); worker.Run(ctx, time.Second) }()
+		// Roda antes do st.Close adiado acima: espera o entregador parar.
+		defer func() { stop(); <-done }()
+	}
 
 	var site *web.Site
 	if cfg.Web {

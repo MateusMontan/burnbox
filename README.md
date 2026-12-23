@@ -81,7 +81,7 @@ A chave `K` fica depois do `#` (o *fragmento* da URL). Por definição do protoc
 - Armazenamento em SQLite (um arquivo).
 - Vetores de teste (`testdata/vectors.json`) para que outros projetos implementem o mesmo formato com segurança.
 
-**Logo depois do MVP (fase 1.5):** webhooks assinados, `correlation_id`, cliente Go público e a primeira integração com o `credit-messaging`. Veja [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+**Integrações:** o servidor pode avisar outro sistema por **webhook assinado** quando um segredo é criado, lido ou expira, sem enviar conteúdo, `id` nem chave ([API](docs/API.md#webhooks)). A primeira integração é a auditoria do `credit-messaging`. Veja [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
 
 **Fora do escopo atual:** contas de usuário e cofre com pastas e versionamento. Veja [docs/ROADMAP.md](docs/ROADMAP.md).
 

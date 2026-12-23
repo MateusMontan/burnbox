@@ -67,18 +67,18 @@ Lista de tudo o que queremos fazer, em ordem. Legenda: `[x]` feito e testado · 
 Só começa com a Fase 1 concluída.
 
 **Infraestrutura no burnbox (pré-requisito de todas)**
-- [ ] `correlation_id` e `ref` (HMAC) na API ([ADR-012](DECISIONS.md#adr-012-ref-derivado-por-hmac-em-vez-do-id-nos-webhooks))
-- [ ] Webhooks assinados com `webhook_outbox` transacional, retry e `event_id` ([API: Webhooks](API.md#webhooks))
-- [ ] Cliente Go público (`pkg/burnbox`)
-- [ ] Um token de criação por cliente integrado, revogável
+- [x] `correlation_id` e `ref` (HMAC) na API ([ADR-012](DECISIONS.md#adr-012-ref-derivado-por-hmac-em-vez-do-id-nos-webhooks))
+- [x] Webhooks assinados com `webhook_outbox` transacional, retry e `event_id` ([API: Webhooks](API.md#webhooks)); testados com um receptor local, ainda não contra um sistema real
+- [ ] Cliente Go público (`pkg/burnbox`); não é necessário para a auditoria
+- [ ] Um token de criação por cliente integrado, revogável; não é necessário para a auditoria
 
 **Projetos concluídos (podem receber a integração)**
 - [ ] `formulario-planilha-whatsapp`: **portão de decisão** (o fluxo entrega dado sensível por WhatsApp?). Se sim: cliente TypeScript passando nos vetores de teste, sem modo com senha por causa do limite de memória do Worker
 - [ ] `modelo-relatorio-qa-ux`: sem código; apenas adicionar ao modelo a orientação de entregar credenciais de teste por link de uso único ([INTEGRATIONS §7](INTEGRATIONS.md#7-fluxo-pessoal-modelo-relatorio-qa-ux))
 
-**Concluído depois do plano (aguarda a infraestrutura acima)**
-- [ ] `credit-messaging`, parte 1: endpoint `POST /api/webhooks/burnbox` → outbox → `audit.q` → MongoDB (validar o `Topology.php` antes)
-- [ ] `credit-messaging`, parte 2: cliente PHP (libsodium) passando nos vetores; consumer de notificação envia link de uso único
+**`credit-messaging` (projeto concluído; a auditoria não depende dos itens abertos acima)**
+- [ ] `credit-messaging`, auditoria: endpoint `POST /api/webhooks/burnbox` → outbox → `audit.q` → MongoDB (validar o `Topology.php` antes)
+- [ ] `credit-messaging`, notificação (depois): cliente PHP (libsodium) passando nos vetores; consumer de notificação envia link de uso único
 - [ ] `credit-messaging`: adicionar o `burnboxd` ao `docker-compose.yml`
 
 **Avaliados e sem aplicação por enquanto**

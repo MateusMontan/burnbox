@@ -26,11 +26,12 @@ CREATE INDEX IF NOT EXISTS secrets_expires_at ON secrets(expires_at);
 type SQLite struct {
 	db       *sql.DB
 	maxTotal int64 // bytes; 0 = sem cota
+	events   bool  // grava a outbox de webhooks
 }
 
 // OpenSQLite abre (e cria, se preciso) o banco em path.
 // maxTotalBytes limita a soma dos payloads guardados (0 desliga a cota).
-func OpenSQLite(path string, maxTotalBytes int64) (*SQLite, error) {
+func OpenSQLite(path string, maxTotalBytes int64, opts ...Option) (*SQLite, error) {
 	// secure_delete: sobrescreve com zeros o que for apagado.
 	// WAL: melhor desempenho; busy_timeout: espera em vez de falhar sob contenção.
 	// Cria o arquivo com permissão 0600 ANTES de o SQLite o criar (com a
@@ -54,7 +55,21 @@ func OpenSQLite(path string, maxTotalBytes int64) (*SQLite, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("store: migrate: %w", err)
 	}
-	return &SQLite{db: db, maxTotal: maxTotalBytes}, nil
+	if err := addColumns(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("store: migrate: %w", err)
+	}
+	s := &SQLite{db: db, maxTotal: maxTotalBytes}
+	for _, o := range opts {
+		o(s)
+	}
+	if s.events {
+		if _, err := db.Exec(outboxSchema); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("store: migrate: %w", err)
+		}
+	}
+	return s, nil
 }
 
 func (s *SQLite) Create(ctx context.Context, sec Secret) error {
@@ -75,10 +90,14 @@ func (s *SQLite) Create(ctx context.Context, sec Secret) error {
 	}
 
 	_, err = tx.ExecContext(ctx,
-		`INSERT INTO secrets (id, payload, expires_at, views_left, created_at) VALUES (?, ?, ?, ?, ?)`,
-		sec.ID, sec.Payload, sec.ExpiresAt.Unix(), sec.ViewsLeft, sec.CreatedAt.Unix())
+		`INSERT INTO secrets (id, payload, expires_at, views_left, created_at, ref, correlation_id)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		sec.ID, sec.Payload, sec.ExpiresAt.Unix(), sec.ViewsLeft, sec.CreatedAt.Unix(), sec.Ref, sec.CorrelationID)
 	if err != nil {
 		return fmt.Errorf("store: insert: %w", err)
+	}
+	if err := s.emit(ctx, tx, EventCreated, sec, sec.CreatedAt); err != nil {
+		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: commit: %w", err)
@@ -100,8 +119,8 @@ func (s *SQLite) Consume(ctx context.Context, id string, now time.Time) (Secret,
 	err = tx.QueryRowContext(ctx,
 		`UPDATE secrets SET views_left = views_left - 1
 		  WHERE id = ? AND expires_at > ? AND views_left > 0
-		  RETURNING payload, views_left, expires_at`,
-		id, now.Unix()).Scan(&sec.Payload, &sec.ViewsLeft, &expires)
+		  RETURNING payload, views_left, expires_at, ref, correlation_id`,
+		id, now.Unix()).Scan(&sec.Payload, &sec.ViewsLeft, &expires, &sec.Ref, &sec.CorrelationID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Secret{}, ErrNotFound
 	}
@@ -113,6 +132,14 @@ func (s *SQLite) Consume(ctx context.Context, id string, now time.Time) (Secret,
 	if sec.ViewsLeft == 0 {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM secrets WHERE id = ?`, id); err != nil {
 			return Secret{}, fmt.Errorf("store: delete: %w", err)
+		}
+	}
+	if err := s.emit(ctx, tx, EventConsumed, sec, now); err != nil {
+		return Secret{}, err
+	}
+	if sec.ViewsLeft == 0 {
+		if err := s.emit(ctx, tx, EventExhausted, sec, now); err != nil {
+			return Secret{}, err
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -139,11 +166,60 @@ func (s *SQLite) Peek(ctx context.Context, id string, now time.Time) (Secret, er
 }
 
 func (s *SQLite) DeleteExpired(ctx context.Context, now time.Time) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM secrets WHERE expires_at <= ?`, now.Unix())
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("store: begin: %w", err)
+	}
+	defer tx.Rollback()
+
+	if s.events {
+		if err := s.emitExpired(ctx, tx, now); err != nil {
+			return 0, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM webhook_outbox WHERE failed = 1 AND occurred_at <= ?`,
+			now.Add(-failedRetention).Unix()); err != nil {
+			return 0, fmt.Errorf("store: outbox: %w", err)
+		}
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM secrets WHERE expires_at <= ?`, now.Unix())
 	if err != nil {
 		return 0, fmt.Errorf("store: delete expired: %w", err)
 	}
-	return res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("store: delete expired: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("store: commit: %w", err)
+	}
+	return n, nil
+}
+
+// emitExpired avisa sobre cada segredo vencido que ainda tinha leituras.
+func (s *SQLite) emitExpired(ctx context.Context, tx *sql.Tx, now time.Time) error {
+	rows, err := tx.QueryContext(ctx,
+		`SELECT views_left, ref, correlation_id FROM secrets WHERE expires_at <= ? AND ref <> ''`, now.Unix())
+	if err != nil {
+		return fmt.Errorf("store: expired: %w", err)
+	}
+	defer rows.Close()
+	var expired []Secret
+	for rows.Next() {
+		var sec Secret
+		if err := rows.Scan(&sec.ViewsLeft, &sec.Ref, &sec.CorrelationID); err != nil {
+			return fmt.Errorf("store: expired: %w", err)
+		}
+		expired = append(expired, sec)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("store: expired: %w", err)
+	}
+	for _, sec := range expired {
+		if err := s.emit(ctx, tx, EventExpired, sec, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *SQLite) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }

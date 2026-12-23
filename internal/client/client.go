@@ -94,29 +94,37 @@ type CreateParams struct {
 	Payload  []byte
 	TTL      time.Duration
 	MaxViews int
+	// CorrelationID é opcional e o servidor o vê em texto claro.
+	CorrelationID string
 }
 
 // CreateResult é a resposta de criação.
 type CreateResult struct {
 	ID        string
+	Ref       string // só se o servidor tem webhooks configurados
 	ExpiresAt time.Time
 }
 
 // Create envia um payload cifrado.
 func (c *Client) Create(ctx context.Context, p CreateParams) (CreateResult, error) {
-	body, _ := json.Marshal(map[string]any{
+	fields := map[string]any{
 		"payload":     b64.EncodeToString(p.Payload),
 		"ttl_seconds": int(p.TTL / time.Second),
 		"max_views":   p.MaxViews,
-	})
+	}
+	if p.CorrelationID != "" { // um servidor antigo recusa campo desconhecido
+		fields["correlation_id"] = p.CorrelationID
+	}
+	body, _ := json.Marshal(fields)
 	var out struct {
 		ID        string    `json:"id"`
+		Ref       string    `json:"ref"`
 		ExpiresAt time.Time `json:"expires_at"`
 	}
 	if err := c.do(ctx, http.MethodPost, "/v1/secrets", body, http.StatusCreated, &out); err != nil {
 		return CreateResult{}, err
 	}
-	return CreateResult{ID: out.ID, ExpiresAt: out.ExpiresAt}, nil
+	return CreateResult{ID: out.ID, Ref: cleanText(out.Ref), ExpiresAt: out.ExpiresAt}, nil
 }
 
 // Meta descreve um segredo sem consumi-lo.
