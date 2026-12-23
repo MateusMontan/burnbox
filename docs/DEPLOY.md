@@ -52,7 +52,7 @@ $env:BURNBOX_API_TOKEN = "o-token-do-.env"
 "teste" | .\burnbox.exe create --server https://SEU-DOMINIO --trim
 ```
 
-Abra o link num celular. A página deve mostrar o botão **Abrir segredo** e, depois de recarregar o link já lido, "Este segredo não está mais disponível".
+Abra o link num celular. A página deve mostrar o botão **Abrir segredo** e, ao abrir de novo o mesmo link já lido, "Este segredo não está mais disponível".
 
 ## Caminho gratuito: DuckDNS e instalador
 
