@@ -18,6 +18,7 @@ const outDir = "internal/web/static"
 
 func main() {
 	log.SetFlags(0)
+	// #nosec G204 -- comando e argumentos são constantes deste programa.
 	cmd := exec.Command("go", "build", "-trimpath", "-ldflags=-s -w",
 		"-o", filepath.Join(outDir, "burnbox.wasm"), "./cmd/burnbox-wasm")
 	cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm", "CGO_ENABLED=0")
@@ -34,7 +35,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("ler wasm_exec.js: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(outDir, "wasm_exec.js"), glue, 0o644); err != nil { // #nosec G306 -- arquivo público, servido pela web
+	if err := os.WriteFile(filepath.Join(outDir, "wasm_exec.js"), glue, 0o644); err != nil { // #nosec G306 G703 -- arquivo público; o conteúdo vem do GOROOT e o destino é fixo
 		log.Fatalf("gravar wasm_exec.js: %v", err)
 	}
 	log.Printf("página web gerada em %s", outDir)
