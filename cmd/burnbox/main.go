@@ -30,6 +30,8 @@ const usageText = `burnbox: compartilhe segredos de uso único, cifrados no seu 
 Uso:
   burnbox create [opções]        cifra o segredo (lido de stdin ou --file) e imprime o link
   burnbox read [opções] <link>   lê o segredo UMA vez (use "-" para ler o link de stdin)
+  burnbox keygen [--out ARQ]     cria a sua identidade para receber segredos (pós-quântico)
+  burnbox send --to CHAVE [...]  cifra para a chave pública de alguém; o link não tem chave
   burnbox version
 
 Opções de create:
@@ -45,6 +47,12 @@ Opções de read (coloque ANTES do link):
   --password-prompt, --password-env NOME   como acima
   --out CAMINHO         grava em arquivo (permissão 0600) em vez de stdout
   --force               permite sobrescrever --out
+
+Modo destinatário:
+  keygen --out ARQ                identidade (padrão: burnbox-identity.key) e ARQ.pub
+  send --to ARQ.pub|burnbox-pk1:...   aceita as opções de create, menos senha
+  read --identity ARQ <link>      decifra com a sua identidade
+  --identity-password-env NOME    senha da identidade por variável (keygen e read)
 
 Dica: o link contém a chave. Para não deixá-lo no histórico do shell, use
   burnbox read -     e cole o link (ou passe por stdin).
@@ -77,7 +85,11 @@ func (a *app) run(ctx context.Context, args []string) int {
 	}
 	switch args[0] {
 	case "create":
-		return a.create(ctx, args[1:])
+		return a.create(ctx, args[1:], false)
+	case "send":
+		return a.create(ctx, args[1:], true)
+	case "keygen":
+		return a.keygen(args[1:])
 	case "read":
 		return a.read(ctx, args[1:])
 	case "version", "--version":
@@ -98,8 +110,12 @@ func (a *app) fail(format string, v ...any) int {
 
 // ---------------------------------------------------------------- create
 
-func (a *app) create(ctx context.Context, args []string) int {
-	fs := flag.NewFlagSet("create", flag.ContinueOnError)
+func (a *app) create(ctx context.Context, args []string, toRecipient bool) int {
+	name := "create"
+	if toRecipient {
+		name = "send"
+	}
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(a.stderr)
 	serverFlag := fs.String("server", a.getenv("BURNBOX_SERVER"), "")
 	ttl := fs.Duration("ttl", 24*time.Hour, "")
@@ -108,12 +124,29 @@ func (a *app) create(ctx context.Context, args []string) int {
 	trim := fs.Bool("trim", false, "")
 	pwPrompt := fs.Bool("password-prompt", false, "")
 	pwEnv := fs.String("password-env", "", "")
+	to := new(string)
+	if toRecipient {
+		to = fs.String("to", "", "")
+	}
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 0 {
-		fmt.Fprintln(a.stderr, "create não recebe argumentos; veja 'burnbox help'")
+		fmt.Fprintf(a.stderr, "%s não recebe argumentos; veja 'burnbox help'\n", name)
 		return 2
+	}
+	var recipient seal.PublicKey
+	if toRecipient {
+		if *to == "" {
+			return a.fail("informe a chave do destinatário com --to")
+		}
+		if *pwPrompt || *pwEnv != "" {
+			return a.fail("send não usa senha: só a identidade do destinatário abre o segredo")
+		}
+		var err error
+		if recipient, err = loadPublicKey(*to); err != nil {
+			return a.fail("%v", err)
+		}
 	}
 	if *serverFlag == "" {
 		return a.fail("informe o servidor com --server ou BURNBOX_SERVER")
@@ -145,10 +178,17 @@ func (a *app) create(ctx context.Context, args []string) int {
 	}
 	defer clear(password)
 
-	payload, key, err := seal.Seal(plain, password)
+	var payload, key []byte
+	limit := format.MaxPlaintext
+	if toRecipient {
+		limit = format.MaxRecipientPlaintext
+		payload, err = seal.SealTo(plain, recipient)
+	} else {
+		payload, key, err = seal.Seal(plain, password)
+	}
 	if err != nil {
 		if errors.Is(err, seal.ErrPlaintextTooLarge) {
-			return a.fail("segredo grande demais (máximo %d bytes)", format.MaxPlaintext)
+			return a.fail("segredo grande demais (máximo %d bytes)", limit)
 		}
 		return a.fail("falha ao cifrar")
 	}
@@ -158,12 +198,20 @@ func (a *app) create(ctx context.Context, args []string) int {
 	if err != nil {
 		return a.fail("%v", err)
 	}
-	out, err := link.Build(server, res.ID, key)
+	var out string
+	if toRecipient {
+		out, err = link.BuildRecipient(server, res.ID)
+	} else {
+		out, err = link.Build(server, res.ID, key)
+	}
 	if err != nil {
 		return a.fail("não foi possível montar o link")
 	}
 	fmt.Fprintln(a.stdout, out)
 	fmt.Fprintf(a.stderr, "Expira em %s (UTC) · leituras permitidas: %d\n", res.ExpiresAt.UTC().Format("2006-01-02 15:04"), *views)
+	if toRecipient {
+		fmt.Fprintf(a.stderr, "Cifrado para a chave %s. Confira esse código com o destinatário.\n", recipient.Fingerprint())
+	}
 	if len(password) > 0 {
 		fmt.Fprintln(a.stderr, "Este segredo exige senha: envie a senha por OUTRO canal.")
 	}
@@ -245,6 +293,8 @@ func (a *app) read(ctx context.Context, args []string) int {
 	pwEnv := fs.String("password-env", "", "")
 	outPath := fs.String("out", "", "")
 	force := fs.Bool("force", false, "")
+	identityPath := fs.String("identity", "", "")
+	identityEnv := fs.String("identity-password-env", "", "")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -261,7 +311,7 @@ func (a *app) read(ctx context.Context, args []string) int {
 		}
 		raw = string(b)
 	}
-	lk, err := link.Parse(raw)
+	lk, err := link.ParseAny(raw)
 	if err != nil {
 		return a.fail("link inválido (confira se ele está inteiro, incluindo o # e o que vem depois)")
 	}
@@ -279,6 +329,13 @@ func (a *app) read(ctx context.Context, args []string) int {
 			return a.fail("segredo inexistente, expirado ou já consumido (se você não o abriu antes, alguém pode ter aberto o link)")
 		}
 		return a.fail("%v", err)
+	}
+
+	if meta.RecipientKeyID != "" {
+		return a.readRecipient(ctx, cl, lk.ID, meta.RecipientKeyID, *identityPath, *identityEnv, *outPath, *force)
+	}
+	if lk.Key == nil {
+		return a.fail("link inválido: falta o # e a chave que vem depois (nenhuma leitura foi gasta)")
 	}
 
 	// 2. Obtém a senha, se for preciso, ANTES de consumir.

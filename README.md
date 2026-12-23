@@ -36,6 +36,16 @@ Em outro terminal:
 
 **Quem recebe não precisa instalar nada:** basta abrir o link no navegador. A página decifra ali mesmo, com o mesmo código Go da CLI compilado para WebAssembly, e só gasta a leitura quando a pessoa clica em "Abrir segredo". Para segredos muito sensíveis, prefira a CLI: na web, você confia que o servidor entrega a página sem alterações ([THREAT_MODEL](docs/THREAT_MODEL.md)). Desative com `BURNBOX_WEB=false`.
 
+**Sem chave no link (pós-quântico):** se quem recebe criar uma identidade, o segredo é cifrado para a chave pública dele com ML-KEM-768 + X25519, e o link sozinho não abre nada.
+
+```powershell
+.\bin\burnbox.exe keygen                      # quem recebe: cria burnbox-identity.key e .pub
+"segredo" | .\bin\burnbox.exe send --to burnbox-identity.key.pub --server http://127.0.0.1:8080 --trim
+.\bin\burnbox.exe read --identity burnbox-identity.key <link>
+```
+
+Confira por outro canal o código mostrado pelo `keygen` e pelo `send`. Esse modo só funciona pela linha de comando.
+
 Para publicar num servidor com HTTPS, veja o [guia de implantação](docs/DEPLOY.md).
 
 Com senha extra: `create --password-prompt` (a senha vai por outro canal). Veja `burnbox help`.

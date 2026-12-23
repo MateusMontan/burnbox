@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -172,7 +173,7 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := format.Parse(payload); err != nil {
-		writeProblem(w, http.StatusBadRequest, "invalid-payload", "Invalid payload", "O payload não está no formato v1.")
+		writeProblem(w, http.StatusBadRequest, "invalid-payload", "Invalid payload", "O payload não está num formato conhecido.")
 		return
 	}
 
@@ -248,6 +249,8 @@ type metaResponse struct {
 	PasswordRequired bool   `json:"password_required"`
 	ViewsRemaining   int    `json:"views_remaining"`
 	ExpiresAt        string `json:"expires_at"`
+	// Só nos segredos cifrados para uma chave pública (v2).
+	RecipientKeyID string `json:"recipient_key_id,omitempty"`
 }
 
 // meta é NÃO destrutivo (seguro para bots de pré-visualização): informa se há
@@ -276,6 +279,7 @@ func (s *server) meta(w http.ResponseWriter, r *http.Request) {
 		PasswordRequired: p.HasPassword(),
 		ViewsRemaining:   sec.ViewsLeft,
 		ExpiresAt:        sec.ExpiresAt.Format(time.RFC3339),
+		RecipientKeyID:   hex.EncodeToString(p.KeyID),
 	})
 }
 

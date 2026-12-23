@@ -26,3 +26,6 @@ coverage.*
 # gerados por "go run ./tools/buildweb"
 /internal/web/static/burnbox.wasm
 /internal/web/static/wasm_exec.js
+
+# identidades do modo destinatário: nunca versionar
+*.key

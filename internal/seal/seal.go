@@ -125,7 +125,7 @@ func Open(payload, key, password []byte) ([]byte, error) {
 		return nil, ErrInvalidKey
 	}
 	p, err := format.Parse(payload)
-	if err != nil {
+	if err != nil || p.Version != format.Version {
 		return nil, ErrInvalidPayload
 	}
 	if p.HasPassword() && len(password) == 0 {
