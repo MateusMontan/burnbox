@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -25,6 +26,7 @@ import (
 	"github.com/MateusMontan/burnbox/internal/ratelimit"
 	"github.com/MateusMontan/burnbox/internal/store"
 	"github.com/MateusMontan/burnbox/internal/web"
+	"github.com/MateusMontan/burnbox/internal/webhook"
 )
 
 const (
@@ -38,6 +40,8 @@ const (
 )
 
 var b64 = base64.RawURLEncoding
+
+var correlationRe = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,64}$`)
 
 // Options reúne as dependências do servidor.
 type Options struct {
@@ -118,10 +122,13 @@ type createRequest struct {
 	Payload    *string `json:"payload"`
 	TTLSeconds *int    `json:"ttl_seconds"`
 	MaxViews   *int    `json:"max_views"`
+	// Rótulo opaco que volta nos webhooks. O servidor o vê em texto claro.
+	CorrelationID *string `json:"correlation_id"`
 }
 
 type createResponse struct {
 	ID        string `json:"id"`
+	Ref       string `json:"ref,omitempty"`
 	ExpiresAt string `json:"expires_at"`
 }
 
@@ -199,13 +206,26 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var correlationID string
+	if req.CorrelationID != nil {
+		if !correlationRe.MatchString(*req.CorrelationID) {
+			writeProblem(w, http.StatusUnprocessableEntity, "invalid-correlation-id", "Invalid correlation_id",
+				"correlation_id deve ter de 1 a 64 caracteres entre letras, números e . _ : -")
+			return
+		}
+		correlationID = *req.CorrelationID
+	}
+
 	id, err := link.NewID()
 	if err != nil {
 		s.internalError(w, r, "new id")
 		return
 	}
 	now := s.now().UTC()
-	sec := store.Secret{ID: id, Payload: payload, CreatedAt: now, ExpiresAt: now.Add(ttl), ViewsLeft: views}
+	sec := store.Secret{ID: id, Payload: payload, CreatedAt: now, ExpiresAt: now.Add(ttl), ViewsLeft: views, CorrelationID: correlationID}
+	if s.cfg.WebhookSecret != "" {
+		sec.Ref = webhook.Ref([]byte(s.cfg.WebhookSecret), id)
+	}
 
 	if err := s.store.Create(r.Context(), sec); err != nil {
 		if errors.Is(err, store.ErrQuotaExceeded) {
@@ -216,7 +236,7 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "create")
 		return
 	}
-	writeJSON(w, http.StatusCreated, createResponse{ID: id, ExpiresAt: sec.ExpiresAt.Format(time.RFC3339)})
+	writeJSON(w, http.StatusCreated, createResponse{ID: id, Ref: sec.Ref, ExpiresAt: sec.ExpiresAt.Format(time.RFC3339)})
 }
 
 type consumeResponse struct {

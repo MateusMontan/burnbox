@@ -40,6 +40,7 @@ Opções de create:
   --views 1             número de leituras permitidas (1 a 10)
   --file CAMINHO        lê o segredo de um arquivo em vez de stdin
   --trim                remove UMA quebra de linha final (útil com echo)
+  --correlation-id ID   rótulo que volta nos webhooks; o servidor o VÊ: nada sensível
   --password-prompt     pede uma senha extra (segundo fator, envie por outro canal)
   --password-env NOME   usa a senha da variável de ambiente NOME
 
@@ -122,6 +123,7 @@ func (a *app) create(ctx context.Context, args []string, toRecipient bool) int {
 	views := fs.Int("views", 1, "")
 	file := fs.String("file", "", "")
 	trim := fs.Bool("trim", false, "")
+	correlation := fs.String("correlation-id", "", "")
 	pwPrompt := fs.Bool("password-prompt", false, "")
 	pwEnv := fs.String("password-env", "", "")
 	to := new(string)
@@ -194,7 +196,7 @@ func (a *app) create(ctx context.Context, args []string, toRecipient bool) int {
 	}
 	defer clear(key)
 
-	res, err := cl.Create(ctx, client.CreateParams{Payload: payload, TTL: *ttl, MaxViews: *views})
+	res, err := cl.Create(ctx, client.CreateParams{Payload: payload, TTL: *ttl, MaxViews: *views, CorrelationID: *correlation})
 	if err != nil {
 		return a.fail("%v", err)
 	}
@@ -209,6 +211,9 @@ func (a *app) create(ctx context.Context, args []string, toRecipient bool) int {
 	}
 	fmt.Fprintln(a.stdout, out)
 	fmt.Fprintf(a.stderr, "Expira em %s (UTC) · leituras permitidas: %d\n", res.ExpiresAt.UTC().Format("2006-01-02 15:04"), *views)
+	if res.Ref != "" {
+		fmt.Fprintf(a.stderr, "Ref (para a auditoria): %s\n", res.Ref)
+	}
 	if toRecipient {
 		fmt.Fprintf(a.stderr, "Cifrado para a chave %s. Confira esse código com o destinatário.\n", recipient.Fingerprint())
 	}

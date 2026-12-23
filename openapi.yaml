@@ -15,6 +15,24 @@ info:
 servers:
   - url: http://127.0.0.1:8080
     description: Execução local (em produção use HTTPS)
+webhooks:
+  secretEvent:
+    post:
+      summary: Aviso assinado sobre um segredo (só se BURNBOX_WEBHOOK_URL estiver definida)
+      parameters:
+        - name: X-Burnbox-Signature
+          in: header
+          required: true
+          description: t=<unix>,v1=<hex de HMAC-SHA256(segredo, t + "." + corpo_cru)>
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookEvent" }
+      responses:
+        "2XX":
+          description: Recebido. Qualquer outra resposta causa nova tentativa.
 paths:
   /v1/secrets:
     post:
@@ -106,12 +124,30 @@ components:
           description: base64url sem padding; decodificado, no máximo 64 KiB, formato v1.
         ttl_seconds: { type: integer, minimum: 60, maximum: 604800, default: 86400 }
         max_views: { type: integer, minimum: 1, maximum: 10, default: 1 }
+        correlation_id:
+          type: string
+          pattern: "^[A-Za-z0-9._:-]{1,64}$"
+          description: Rótulo opaco devolvido nos webhooks. O servidor o vê em texto claro.
     CreateResponse:
       type: object
       required: [id, expires_at]
       properties:
         id: { type: string, pattern: "^[A-Za-z0-9_-]{22}$" }
+        ref:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{22}$"
+          description: Derivado do id por HMAC. Só vem se o servidor tem BURNBOX_WEBHOOK_SECRET.
         expires_at: { type: string, format: date-time }
+    WebhookEvent:
+      type: object
+      required: [event_id, type, occurred_at, ref, views_remaining]
+      properties:
+        event_id: { type: string, format: uuid }
+        type: { type: string, enum: [secret.created, secret.consumed, secret.exhausted, secret.expired] }
+        occurred_at: { type: string, format: date-time }
+        ref: { type: string }
+        correlation_id: { type: string }
+        views_remaining: { type: integer }
     Meta:
       type: object
       required: [password_required, views_remaining, expires_at]

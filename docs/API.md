@@ -2,7 +2,7 @@
 
 Base: `https://<host>/v1`. Corpo e respostas em JSON (`application/json`), exceto erros (`application/problem+json`).
 
-> **Status:** especificação do design. Mudanças são esperadas antes da `v1.0`. O contrato legível por máquina está em [`openapi.yaml`](../openapi.yaml) (cobre só o que já está implementado; webhooks, `correlation_id` e `ref` são da fase 1.5).
+> **Status:** especificação do design. Mudanças são esperadas antes da `v1.0`. O contrato legível por máquina está em [`openapi.yaml`](../openapi.yaml) (cobre só o que já está implementado).
 
 ## Princípios de design
 
@@ -40,7 +40,7 @@ Armazena um payload cifrado.
 | `payload` | string | base64url sem padding; decodificado ≤ 64 KiB; byte inicial = versão suportada |
 | `ttl_seconds` | inteiro | mínimo 60, máximo 604800 (7 dias); padrão 86400 |
 | `max_views` | inteiro | 1 a 10; padrão 1 |
-| `correlation_id` | string, opcional *(fase 1.5)* | até 64 caracteres `[A-Za-z0-9._:-]`. Rótulo **opaco** definido por quem cria, devolvido nos webhooks. **O servidor o enxerga em texto claro: nunca coloque dados sensíveis nele** |
+| `correlation_id` | string, opcional | até 64 caracteres `[A-Za-z0-9._:-]`. Rótulo **opaco** definido por quem cria, devolvido nos webhooks. **O servidor o enxerga em texto claro: nunca coloque dados sensíveis nele** |
 
 **Resposta `201 Created`**
 
@@ -109,7 +109,7 @@ O cliente decifra localmente usando `K`.
 
 ## Webhooks
 
-*(fase 1.5; contexto de uso em [INTEGRATIONS](INTEGRATIONS.md))*
+Contexto de uso em [INTEGRATIONS](INTEGRATIONS.md).
 
 O servidor pode avisar um sistema externo quando algo acontece com um segredo. O webhook **nunca** carrega conteúdo, `id` nem chave.
 
@@ -142,7 +142,7 @@ O `ref` é devolvido também na resposta de criação (somente quando `BURNBOX_W
 
 ```json
 {
-  "event_id": "9b2c1f0e5d7a4c3b8a6e",
+  "event_id": "3f6c2a1e-9b4d-4c7a-8e21-5d0f6a9b1c34",
   "type": "secret.consumed",
   "occurred_at": "2026-12-19T15:04:05Z",
   "ref": "Zk3v8Qw1nT5yJ0aP6sLm2A",
@@ -151,7 +151,9 @@ O `ref` é devolvido também na resposta de criação (somente quando `BURNBOX_W
 }
 ```
 
-Nada de IP, `User-Agent` ou tamanho do segredo no evento.
+Nada de IP, `User-Agent` ou tamanho do segredo no evento. `event_id` é um UUID; `correlation_id` só aparece se foi informado na criação. A última leitura gera `secret.consumed` **e** `secret.exhausted`. `secret.expired` sai quando a limpeza (uma vez por minuto) remove o segredo vencido.
+
+Só geram eventos os segredos criados com os webhooks configurados: os anteriores não têm `ref`.
 
 ### Assinatura
 
@@ -172,7 +174,7 @@ v1 = hex( HMAC-SHA256( chave = BURNBOX_WEBHOOK_SECRET, mensagem = t + "." + corp
 
 *At-least-once*: o mesmo evento pode chegar mais de uma vez, e fora de ordem. O receptor **deve** ser idempotente.
 
-O servidor grava o evento numa tabela `webhook_outbox` **na mesma transação** da mudança no segredo (o mesmo padrão de *outbox transacional* que o credit-messaging usa) e um *worker* entrega com *backoff* exponencial (2 s, 4 s, 8 s, 16 s, 32 s). Resposta `2xx` encerra; qualquer outra resposta ou erro de rede reagenda. Depois de 5 falhas, o evento fica marcado como `failed` (visível em métricas e logs) e **não bloqueia** os demais. Um webhook indisponível nunca impede a criação ou a leitura de segredos.
+O servidor grava o evento numa tabela `webhook_outbox` **na mesma transação** da mudança no segredo (o mesmo padrão de *outbox transacional* que o credit-messaging usa) e um *worker* entrega. Resposta `2xx` encerra; qualquer outra resposta ou erro de rede reagenda, com *backoff* exponencial: até 5 novas tentativas, depois de 2 s, 4 s, 8 s, 16 s e 32 s (cerca de um minuto no total). Falhando a última, o evento fica marcado como falho por 7 dias, aparece no log, **não é reenviado sozinho** e **não bloqueia** os demais. Um webhook indisponível nunca impede a criação ou a leitura de segredos.
 
 ---
 
@@ -219,6 +221,8 @@ Os textos de `detail` **nunca** repetem o conteúdo recebido, para não vazar da
 
 ## Exemplo com `curl`
 
+Na CLI, `--correlation-id proposta-1042` preenche o campo, e o `ref` é mostrado junto da validade.
+
 Criação (o `payload` aqui é ilustrativo; na prática a CLI o gera):
 
 ```powershell
@@ -246,5 +250,6 @@ curl.exe -s -X POST https://burnbox.example/v1/secrets/q3Zp9tHk1mYw0xA7bC2dEg/co
 | `BURNBOX_MAX_TOTAL_BYTES` | `1073741824` | Cota total de armazenamento |
 | `BURNBOX_TRUSTED_PROXIES` | *(vazio)* | IPs ou CIDRs separados por vírgula dos proxies em que se confia para o `X-Forwarded-For`. Vazio = o cabeçalho é ignorado (impede forjar o IP para escapar do limite de taxa) |
 | `BURNBOX_TLS_CERT` / `BURNBOX_TLS_KEY` | *(vazio)* | Caminhos do certificado e da chave; se definidos, o servidor fala TLS 1.3 direto. Devem ser definidos juntos |
-| `BURNBOX_WEBHOOK_URL` | *(vazio)* | *(fase 1.5)* Destino dos webhooks. Vazio = webhooks desligados. Deve ser `https://` fora de ambiente local |
-| `BURNBOX_WEBHOOK_SECRET` | *(vazio)* | *(fase 1.5)* Segredo (≥ 32 bytes aleatórios) para assinar webhooks e derivar o `ref`. Obrigatório se a URL estiver definida |
+| `BURNBOX_WEBHOOK_URL` | *(vazio)* | Destino dos webhooks. Vazio = webhooks desligados. Deve ser `https://` fora de `localhost` |
+| `BURNBOX_WEBHOOK_SECRET` | *(vazio)* | Segredo (≥ 32 caracteres aleatórios) para assinar webhooks e derivar o `ref`. Obrigatório se a URL estiver definida |
+| `BURNBOX_WEBHOOK_ALLOW_HTTP` | `false` | Libera `http://` para outro host. Só para rede local, como a do Docker Compose |

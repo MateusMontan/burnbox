@@ -8,14 +8,19 @@ package config
 import (
 	"fmt"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/MateusMontan/burnbox/internal/format"
+	"github.com/MateusMontan/burnbox/internal/link"
 )
 
-const minTokenLen = 16
+const (
+	minTokenLen         = 16
+	minWebhookSecretLen = 32
+)
 
 // Config é a configuração do servidor.
 type Config struct {
@@ -29,7 +34,12 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 	TLSCert        string
 	TLSKey         string
-	Web            bool // página de leitura em /s/{id}
+	Web            bool // páginas de envio e leitura
+	// WebhookURL vazia = webhooks desligados. WebhookSecret assina os avisos e
+	// deriva o ref. WebhookAllowHTTP libera http fora de localhost.
+	WebhookURL       string
+	WebhookSecret    string
+	WebhookAllowHTTP bool
 }
 
 // MinTTL é o menor TTL aceito por segredo.
@@ -48,12 +58,19 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		TLSCert:       getenv("BURNBOX_TLS_CERT"),
 		TLSKey:        getenv("BURNBOX_TLS_KEY"),
 		Web:           true,
+		WebhookURL:    getenv("BURNBOX_WEBHOOK_URL"),
+		WebhookSecret: getenv("BURNBOX_WEBHOOK_SECRET"),
 	}
 
 	var err error
 	if v := getenv("BURNBOX_WEB"); v != "" {
 		if c.Web, err = strconv.ParseBool(v); err != nil {
 			return Config{}, fmt.Errorf("config: BURNBOX_WEB deve ser true ou false")
+		}
+	}
+	if v := getenv("BURNBOX_WEBHOOK_ALLOW_HTTP"); v != "" {
+		if c.WebhookAllowHTTP, err = strconv.ParseBool(v); err != nil {
+			return Config{}, fmt.Errorf("config: BURNBOX_WEBHOOK_ALLOW_HTTP deve ser true ou false")
 		}
 	}
 	if c.MaxPayload, err = integer(getenv, "BURNBOX_MAX_PAYLOAD", c.MaxPayload); err != nil {
@@ -100,6 +117,28 @@ func (c Config) validate() error {
 		return fmt.Errorf("config: BURNBOX_API_TOKEN deve ter pelo menos %d caracteres", minTokenLen)
 	case (c.TLSCert == "") != (c.TLSKey == ""):
 		return fmt.Errorf("config: BURNBOX_TLS_CERT e BURNBOX_TLS_KEY devem ser definidos juntos")
+	case c.WebhookSecret != "" && len(c.WebhookSecret) < minWebhookSecretLen:
+		return fmt.Errorf("config: BURNBOX_WEBHOOK_SECRET deve ter pelo menos %d caracteres", minWebhookSecretLen)
+	}
+	return c.validateWebhookURL()
+}
+
+func (c Config) validateWebhookURL() error {
+	if c.WebhookURL == "" {
+		return nil
+	}
+	if c.WebhookSecret == "" {
+		return fmt.Errorf("config: BURNBOX_WEBHOOK_URL exige BURNBOX_WEBHOOK_SECRET")
+	}
+	u, err := url.Parse(c.WebhookURL)
+	if err != nil || u.Host == "" || u.User != nil {
+		return fmt.Errorf("config: BURNBOX_WEBHOOK_URL inválida")
+	}
+	switch {
+	case u.Scheme == "https":
+	case u.Scheme == "http" && (c.WebhookAllowHTTP || link.IsLoopback(u.Hostname())):
+	default:
+		return fmt.Errorf("config: BURNBOX_WEBHOOK_URL deve usar https (http só em localhost, ou com BURNBOX_WEBHOOK_ALLOW_HTTP=true)")
 	}
 	return nil
 }

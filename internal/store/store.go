@@ -26,6 +26,9 @@ type Secret struct {
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	ViewsLeft int
+	// Só para os webhooks. Ref deriva do id; CorrelationID é um rótulo opaco.
+	Ref           string
+	CorrelationID string
 }
 
 // Store é a interface de persistência.

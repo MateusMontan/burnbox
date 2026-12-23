@@ -49,7 +49,7 @@ Um modelo de ameaças responde: **o que estamos protegendo, de quem, e o que ace
 | T15 | Dependência comprometida | cadeia | Poucas dependências, `go.sum` verificado, `govulncheck` e Dependabot no CI, releases assinadas, SBOM | Risco inerente a qualquer software |
 | T16 | Senha fraca em modo com senha | A7 | Argon2id (64 MiB) encarece cada tentativa; a CLI avisa em senhas curtas | Senha fraca continua fraca |
 | T17 | Webhook forjado ou reenviado contra o sistema integrado | A2, A5 | Assinatura HMAC-SHA256 sobre `t + "." + corpo_cru`, comparação em tempo constante, janela de 300 s, `event_id` para idempotência ([API](API.md#webhooks)) | Se o `BURNBOX_WEBHOOK_SECRET` vazar, eventos podem ser forjados; rotacionar o segredo |
-| T18 | Servidor induzido a chamar um endereço interno (SSRF) via webhook | A5 | A URL é **só do operador** (variável de ambiente), HTTPS obrigatório fora do ambiente local, sem seguir redirecionamentos, timeout de 5 s | Operador mal configurado |
+| T18 | Servidor induzido a chamar um endereço interno (SSRF) via webhook | A5 | A URL é **só do operador** (variável de ambiente), HTTPS obrigatório fora de localhost (http só com `BURNBOX_WEBHOOK_ALLOW_HTTP`, que o servidor registra no log), sem seguir redirecionamentos, timeout de 5 s | Operador mal configurado |
 | T19 | **Link completo vaza no sistema integrado** (log, fila, DLQ, banco, e-mail de erro) | integrador | [Regras de ouro](INTEGRATIONS.md#3-regras-de-ouro-para-quem-integra): `K` nunca persistido, segredo criado no momento do envio, só `ref`/`correlation_id` guardados; cada cliente testa que nada disso aparece em log | **É o maior risco das integrações**: depende da disciplina de cada projeto cliente |
 | T20 | `id` vaza e alguém consome o segredo (negação de serviço) | A5, integrador | `id` fora dos webhooks e dos logs; integradores guardam o `ref` | Quem tem o `id` ainda pode destruir o segredo (não consegue lê-lo sem `K`) |
 | T22 | **Segredo malicioso ataca o terminal de quem o lê** (escapes ANSI/OSC 52, `\r`, bidi) | quem cria o segredo | `burnbox read` mostra caracteres de controle **escapados** quando a saída é um terminal; `--out` e pipes mantêm os bytes exatos ([SECURITY_REVIEW](SECURITY_REVIEW.md) #2) | Um terminal com falhas próprias; texto escapado ainda pode confundir |
@@ -93,7 +93,7 @@ Para evitar surpresas, a lista honesta do que **não** é protegido:
 | Tamanho aproximado | Servidor | Padding em faixas de 256 bytes |
 | Se havia senha | Servidor | Está no byte de flags |
 | TTL e número de leituras | Servidor | Necessário para o funcionamento |
-| `correlation_id` *(fase 1.5)* | Servidor e sistema que recebe o webhook | Opaco e opcional; não pode conter dado sensível |
+| `correlation_id` | Servidor e sistema que recebe o webhook | Opaco e opcional; não pode conter dado sensível |
 
 ## 7. Como este documento é usado
 

@@ -116,3 +116,18 @@ Formato: Contexto → Decisão → Consequências.
 - **Sem assinatura do remetente:** ML-DSA não está disponível na biblioteca padrão da versão do Go que usamos; reavaliar quando estiver.
 - O `id` continua fora do AAD (ADR-006): colocá-lo exige o cliente gerar o id, uma mudança de API que fica para depois.
 - **O desenho e o código não passaram por revisão externa.**
+
+## ADR-018: Como os webhooks são gravados e entregues
+
+**Contexto.** O aviso não pode se perder se o servidor cair, nem anunciar algo que não aconteceu. Em desenvolvimento, com Docker Compose, o receptor é outro contêiner, alcançado por HTTP.
+
+**Decisão.**
+- O aviso é gravado na mesma transação da mudança no segredo (*outbox transacional*) e entregue depois por uma única goroutine.
+- O `ref` é guardado com o segredo, para os eventos de leitura e expiração.
+- A outbox só existe com `BURNBOX_WEBHOOK_URL` definida; aviso entregue é apagado.
+- HTTPS continua obrigatório fora de `localhost`; `BURNBOX_WEBHOOK_ALLOW_HTTP=true` libera HTTP de forma explícita.
+
+**Consequências.**
+- Entrega *at-least-once*: o receptor precisa ignorar `event_id` repetido.
+- Com o receptor fora do ar por mais de um minuto, os avisos ficam marcados como falhos e não são reenviados sozinhos.
+- Um receptor lento atrasa os avisos seguintes (até 5 s por tentativa), mas não os bloqueia nem afeta criação e leitura.
