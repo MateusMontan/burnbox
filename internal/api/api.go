@@ -23,6 +23,7 @@ import (
 	"github.com/MateusMontan/burnbox/internal/link"
 	"github.com/MateusMontan/burnbox/internal/ratelimit"
 	"github.com/MateusMontan/burnbox/internal/store"
+	"github.com/MateusMontan/burnbox/internal/web"
 )
 
 const (
@@ -42,6 +43,7 @@ type Options struct {
 	Store  store.Store
 	Config config.Config
 	Logger *slog.Logger
+	Web    *web.Site        // nil = sem página de leitura
 	Now    func() time.Time // padrão: time.Now; injetável em testes
 }
 
@@ -86,6 +88,10 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /v1/secrets/{id}/consume", s.limited(s.consume))
 	mux.HandleFunc("GET /v1/secrets/{id}", s.limited(s.meta))
 	mux.HandleFunc("GET /healthz", s.health)
+	if o.Web != nil {
+		mux.HandleFunc("GET /s/{id}", o.Web.Page)
+		mux.HandleFunc("GET /web/{file}", o.Web.Asset)
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusNotFound, "not-found", "Not found", "")
 	})

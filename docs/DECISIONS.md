@@ -93,3 +93,11 @@ Formato: Contexto → Decisão → Consequências.
 **Contexto.** O servidor precisa validar a *forma* do payload (versão, flags, tamanho em blocos) para recusar lixo cedo e saber se há senha, mas não pode conter código capaz de decifrar.
 **Decisão.** O layout binário vive em `internal/format`, que não importa nada criptográfico. O pacote `internal/archtest` roda `go list -deps` no servidor e **falha** se `internal/seal`, `chacha20poly1305` ou `argon2` aparecerem entre as dependências, inclusive nas dos testes.
 **Consequências.** "O servidor não consegue decifrar" deixa de ser promessa de documentação e passa a ser verificado a cada `go test`.
+
+## ADR-016: página de leitura em WebAssembly, a partir do mesmo código Go
+
+**Contexto:** quem recebe o link não deveria precisar de linha de comando. O WebCrypto não tem XChaCha20-Poly1305 nem Argon2id.
+
+**Decisão:** compilar `internal/link` e `internal/seal` para WebAssembly (`cmd/burnbox-wasm`). O JavaScript só cuida da tela. Os arquivos são embutidos no `burnboxd`, que não importa a criptografia (ela está no `.wasm`, um arquivo que o servidor apenas entrega). O `.wasm` é gerado por `go run ./tools/buildweb` e não é versionado.
+
+**Consequências:** nenhuma criptografia reescrita e nenhuma dependência JavaScript; download de cerca de 3,4 MB (menos com gzip); a CSP precisa de `'wasm-unsafe-eval'`; o destinatário passa a confiar no código que o servidor entrega (T25). Só a **leitura** está na web; criar continua pela CLI ou API.

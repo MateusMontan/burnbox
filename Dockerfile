@@ -12,7 +12,8 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/burnboxd ./cmd/burnboxd \
+RUN go run ./tools/buildweb \
+ && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/burnboxd ./cmd/burnboxd \
  && mkdir /data-dir
 
 FROM gcr.io/distroless/static-debian12:nonroot

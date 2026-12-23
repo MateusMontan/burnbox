@@ -93,7 +93,8 @@ Só começa com a Fase 1 concluída.
 - [ ] Caso de uso `landing-contabilidade`: clientes enviam documentos à chave pública do escritório (exige payloads maiores; ver [INTEGRATIONS §6](INTEGRATIONS.md#6-landing-contabilidade-futuro))
 
 ## Fase 3: Conforto de uso
-- [ ] Interface web mínima, com CSP estrita e sem dependências de terceiros
+- [x] Página web de **leitura**, com CSP estrita e sem dependências de terceiros ([ADR-016](DECISIONS.md)); testada em Chromium, falta testar em celulares reais, Firefox e Safari
+- [ ] Página web para **criar** segredos
 - [ ] Segredos maiores via cifragem em blocos
 - [ ] Guia de implantação
 - [ ] Documentação em inglês

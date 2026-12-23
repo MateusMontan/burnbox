@@ -24,6 +24,7 @@ jobs:
         run: go test -count=1 ./...
       - name: Compilar
         run: |
+          go run ./tools/buildweb
           mkdir dist
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
             os=${target%/*}; arch=${target#*/}

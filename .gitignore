@@ -22,3 +22,7 @@ coverage.*
 .idea/
 .vscode/
 *.swp
+
+# gerados por "go run ./tools/buildweb"
+/internal/web/static/burnbox.wasm
+/internal/web/static/wasm_exec.js

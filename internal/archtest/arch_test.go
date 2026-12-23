@@ -18,6 +18,7 @@ var serverPkgs = []string{
 	module + "/internal/store",
 	module + "/internal/config",
 	module + "/internal/ratelimit",
+	module + "/internal/web",
 }
 
 // O que o servidor jamais pode conter, direta ou indiretamente.

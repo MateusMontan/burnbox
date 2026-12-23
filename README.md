@@ -17,6 +17,7 @@ Binários prontos (Linux, macOS, Windows) ficam nas [Releases](https://github.co
 Para compilar, requer Go 1.26 ou superior ([DEVELOPMENT](docs/DEVELOPMENT.md)).
 
 ```powershell
+go run ./tools/buildweb                              # gera a página web
 go build -o bin\burnboxd.exe ./cmd/burnboxd
 go build -o bin\burnbox.exe  ./cmd/burnbox
 
@@ -32,6 +33,8 @@ Em outro terminal:
 
 .\bin\burnbox.exe read -                              # cole o link; o segredo aparece UMA vez
 ```
+
+**Quem recebe não precisa instalar nada:** basta abrir o link no navegador. A página decifra ali mesmo, com o mesmo código Go da CLI compilado para WebAssembly, e só gasta a leitura quando a pessoa clica em "Abrir segredo". Para segredos muito sensíveis, prefira a CLI: na web, você confia que o servidor entrega a página sem alterações ([THREAT_MODEL](docs/THREAT_MODEL.md)). Desative com `BURNBOX_WEB=false`.
 
 Com senha extra: `create --password-prompt` (a senha vai por outro canal). Veja `burnbox help`.
 

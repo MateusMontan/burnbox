@@ -95,7 +95,7 @@ O cliente decifra localmente usando `K`.
 
 **Erros:** `404` segredo inexistente, expirado **ou já consumido** (mesma resposta), `429` limite de taxa.
 
-> Um `GET /s/<id>` na interface web (futura) serve apenas uma página estática com o JavaScript do cliente; **não** consome nada.
+> `GET /s/<id>` serve a página de leitura e `GET /web/<arquivo>` os seus arquivos. Abrir a página **não** consome nada; a leitura só acontece quando a pessoa clica. Desative com `BURNBOX_WEB=false`.
 
 ---
 
