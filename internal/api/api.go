@@ -90,6 +90,7 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /v1/secrets/{id}", s.limited(s.meta))
 	mux.HandleFunc("GET /healthz", s.health)
 	if o.Web != nil {
+		mux.HandleFunc("GET /{$}", o.Web.Send)
 		mux.HandleFunc("GET /s/{id}", o.Web.Page)
 		mux.HandleFunc("GET /web/{file}", o.Web.Asset)
 	}

@@ -101,3 +101,22 @@ button:disabled { opacity: .6; cursor: progress; }
 #password-field { margin-bottom: 1.25rem; }
 :focus-visible { outline: 3px solid var(--action); outline-offset: 3px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Página de envio */
+.slip label + .note { margin-top: 0; }
+.field { margin-bottom: 1.25rem; }
+.options { display: flex; flex-wrap: wrap; gap: .75rem; }
+.options > div { flex: 1 1 10rem; }
+select {
+  width: 100%;
+  min-height: 3rem;
+  color: var(--ink);
+  background: var(--slip);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  padding: .5rem .75rem;
+  font: inherit;
+}
+.field textarea { margin-bottom: 0; }
+#create { width: 100%; }
+#link { min-height: 9.5rem; }
