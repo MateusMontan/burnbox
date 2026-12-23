@@ -54,6 +54,23 @@ $env:BURNBOX_API_TOKEN = "o-token-do-.env"
 
 Abra o link num celular. A página deve mostrar o botão **Abrir segredo** e, depois de recarregar o link já lido, "Este segredo não está mais disponível".
 
+## Caminho gratuito: DuckDNS e instalador
+
+Para um servidor Ubuntu novo, o [instalador](../deploy/instalar.sh) faz o passo a passo acima. Antes, **você** precisa de três coisas (os nomes dos menus podem mudar):
+
+1. **Um servidor.** Exemplo: uma instância Ubuntu no nível gratuito (*Always Free*) da [Oracle Cloud](https://www.oracle.com/cloud/free/). O cadastro costuma pedir cartão para verificação. Ao criar a instância, guarde a chave SSH e anote o IP público. Confira as regras atuais do plano: instâncias gratuitas ociosas podem ser recolhidas.
+2. **Portas liberadas.** No painel do provedor (na Oracle, *Security List* da rede), libere a entrada TCP nas portas 80 e 443.
+3. **Um subdomínio.** Entre no [DuckDNS](https://www.duckdns.org), crie o nome e copie o seu token. Não o envie a ninguém.
+
+Depois, conectado ao servidor por SSH:
+
+```bash
+git clone https://github.com/MateusMontan/burnbox.git
+sudo ./burnbox/deploy/instalar.sh
+```
+
+Ele instala o Docker se faltar, aponta o subdomínio para o servidor, gera o token de criação, sobe a pilha e espera o certificado. Se o IP do servidor mudar, rode de novo.
+
 ## Segurança do servidor
 
 - **Token:** sem ele qualquer pessoa na internet poderia criar segredos. O compose se recusa a subir sem um.
