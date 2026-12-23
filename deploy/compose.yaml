@@ -1,0 +1,49 @@
+# burnbox atrás do Caddy, que obtém e renova o certificado sozinho.
+# Uso: veja docs/DEPLOY.md.
+services:
+  burnbox:
+    build: ..
+    restart: unless-stopped
+    environment:
+      BURNBOX_API_TOKEN: ${BURNBOX_API_TOKEN:?defina BURNBOX_API_TOKEN no arquivo .env}
+      # Só o Caddy pode informar o IP do cliente (X-Forwarded-For).
+      BURNBOX_TRUSTED_PROXIES: 172.30.0.2
+    volumes:
+      - dados:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks:
+      interna:
+    # Sem "ports": o burnbox nunca fica exposto direto à internet.
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      BURNBOX_DOMAIN: ${BURNBOX_DOMAIN:?defina BURNBOX_DOMAIN no arquivo .env}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+      - config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    networks:
+      interna:
+        ipv4_address: 172.30.0.2
+
+networks:
+  interna:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  dados:
+  certificados:
+  config:

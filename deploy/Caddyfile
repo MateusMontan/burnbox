@@ -1,0 +1,7 @@
+# Sem log de acesso: os ids dos segredos estao nas URLs.
+{$BURNBOX_DOMAIN} {
+	tls {
+		protocols tls1.3
+	}
+	reverse_proxy burnbox:8080
+}

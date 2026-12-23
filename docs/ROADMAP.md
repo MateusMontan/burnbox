@@ -96,7 +96,7 @@ Só começa com a Fase 1 concluída.
 - [x] Página web de **leitura**, com CSP estrita e sem dependências de terceiros ([ADR-016](DECISIONS.md)); testada em Chromium, falta testar em celulares reais, Firefox e Safari
 - [ ] Página web para **criar** segredos
 - [ ] Segredos maiores via cifragem em blocos
-- [ ] Guia de implantação
+- [x] Guia de implantação com HTTPS ([DEPLOY](DEPLOY.md)); testado em `localhost`, falta num servidor com domínio real
 - [ ] Documentação em inglês
 
 ## Fase 4: Maturidade
