@@ -7,7 +7,9 @@ Dois binários Go, sem dependências de execução:
 | Binário | Função |
 |---|---|
 | `burnboxd` | Servidor HTTP/REST. Guarda e entrega **texto cifrado**. Nunca decifra. |
-| `burnbox` | CLI. Cifra, envia, lê e decifra. Aqui mora toda a criptografia. |
+| `burnbox` | CLI. Cifra, envia, lê e decifra. |
+
+As páginas web (envio em `GET /`, leitura em `GET /s/{id}`) também cifram e decifram no cliente: rodam o mesmo `internal/seal`, compilado para WebAssembly (`cmd/burnbox-wasm`). O `burnboxd` entrega esses arquivos, mas não contém a criptografia.
 
 ```
 ┌────────────────────┐        HTTPS (TLS 1.3, híbrido PQ)       ┌─────────────────────────┐
@@ -20,42 +22,45 @@ Dois binários Go, sem dependências de execução:
 └────────────────────┘                                          └─────────────────────────┘
 ```
 
-**Regra de fronteira:** o pacote `internal/seal` (criptografia) **não pode ser importado** por `internal/api` nem `internal/store`. O servidor é incapaz de decifrar porque o código nem está presente nele. O CI verifica essa regra. O cliente público (`pkg/burnbox`, fase 1.5) é o único outro consumidor de `internal/seal`, e roda sempre do lado de quem *envia*, nunca no servidor.
+**Regra de fronteira:** o pacote `internal/seal` (criptografia) **não pode ser importado** por `internal/api` nem `internal/store`. O servidor é incapaz de decifrar porque o código nem está presente nele. O CI verifica essa regra. Quem importa `internal/seal` é a CLI (`cmd/burnbox`) e o WebAssembly das páginas (`cmd/burnbox-wasm`), sempre do lado de quem envia ou lê, nunca no servidor. Não há cliente Go público.
 
-## 2. Estrutura de pastas planejada
+## 2. Estrutura de pastas
 
 ```
 burnbox/
 ├── cmd/
-│   ├── burnbox/        # CLI: subcomandos create, read, version
+│   ├── burnbox/        # CLI: create, read, keygen, send, version
+│   ├── burnbox-wasm/   # a criptografia das páginas web (internal/link e internal/seal)
 │   └── burnboxd/       # servidor: leitura de config, wiring, shutdown limpo
 ├── internal/
-│   ├── seal/           # Seal/Open: formato do payload, padding, HKDF, Argon2id, XChaCha20-Poly1305
+│   ├── seal/           # Seal/Open (v1) e SealTo/OpenWith (v2): padding, HKDF, Argon2id, XChaCha20-Poly1305, HPKE
 │   ├── format/         # layout binário do payload e validação do cabeçalho (SEM criptografia; usado por servidor e cliente)
 │   ├── link/           # montar e interpretar o link (id + fragmento K)
 │   ├── client/         # cliente HTTP da API (sem redirecionamentos, HTTPS obrigatório fora de localhost)
 │   ├── archtest/       # teste que FALHA se o servidor passar a depender de criptografia de segredos
 │   ├── api/            # handlers HTTP, validação, erros RFC 9457, cabeçalhos de segurança
-│   ├── store/          # interface Store + implementação SQLite (consumo atômico, expiração)
+│   ├── store/          # interface Store + implementação SQLite (consumo atômico, expiração, outbox)
+│   ├── web/            # entrega as páginas embutidas no binário
 │   ├── ratelimit/      # limitador de taxa por IP (token bucket)
 │   ├── webhook/        # entrega de eventos assinados com retry; lê a tabela webhook_outbox
 │   └── config/         # leitura e validação de variáveis de ambiente
-├── pkg/burnbox/        # (fase 1.5) cliente Go público para outros projetos
-├── testdata/           # vectors.json: vetores de teste para clientes em outras linguagens
+├── tools/buildweb/     # gera o burnbox.wasm e o wasm_exec.js (não versionados)
+├── testdata/           # vectors.json (v1) e vectors_v2.json: vetores de teste
+├── deploy/             # Docker Compose com Caddy e instalador (ver DEPLOY)
 ├── docs/               # esta documentação
 ├── .github/
-│   └── workflows/      # CI: testes, vet, lint, govulncheck, CodeQL
-├── go.mod
+│   └── workflows/      # CI, fuzzing semanal e release (o CodeQL é a configuração padrão do GitHub)
+├── Dockerfile  openapi.yaml  go.mod
 ├── README.md  SECURITY.md  CONTRIBUTING.md  LICENSE
 ```
 
-Por que `internal/`? O compilador do Go **proíbe** que outros módulos importem pacotes `internal`. Assim, a API pública do projeto é só a CLI e o REST, e podemos refatorar o interior sem quebrar ninguém.
+Por que `internal/`? O compilador do Go **proíbe** que outros módulos importem pacotes `internal`. Assim, o que o projeto expõe é a CLI, o REST e as páginas web, e podemos refatorar o interior sem quebrar ninguém.
 
 ## 3. Componentes em detalhe
 
 ### 3.1 `internal/seal`: criptografia
 
-- Funções centrais: `Seal(plaintext, password) (payload, key)` e `Open(payload, key, password) (plaintext)`.
+- Funções centrais: `Seal(plaintext, password) (payload, key, err)` e `Open(payload, key, password) (plaintext, err)`; no modo destinatário, `SealTo(plaintext, chavePública)` e `OpenWith(payload, identidade)`.
 - Não faz entrada/saída (rede, disco). Isso facilita testar exaustivamente e com fuzzing.
 - Detalhes dos algoritmos em [CRYPTOGRAPHY](CRYPTOGRAPHY.md).
 
@@ -68,10 +73,9 @@ type Store interface {
     Create(ctx context.Context, s Secret) error
     Consume(ctx context.Context, id string, now time.Time) (Secret, error) // atômico
     Peek(ctx context.Context, id string, now time.Time) (Secret, error)    // não gasta leitura
+    DeleteExpired(ctx context.Context, now time.Time) (int64, error)
     Ping(ctx context.Context) error
     Close() error
-    DeleteExpired(ctx context.Context, now time.Time) (int64, error)
-    TotalBytes(ctx context.Context) (int64, error)
 }
 ```
 
@@ -104,6 +108,7 @@ CREATE TABLE webhook_outbox (
   next_attempt_at INTEGER NOT NULL,
   failed          INTEGER NOT NULL DEFAULT 0   -- entregue = linha apagada
 ) STRICT;
+CREATE INDEX webhook_outbox_due ON webhook_outbox(failed, next_attempt_at);
 ```
 
 **Consumo atômico.** Duas pessoas abrindo o link no mesmo instante não podem ler duas vezes. Em uma única transação:
@@ -119,7 +124,7 @@ O SQLite serializa escritas, então só uma das requisições concorrentes receb
 
 ### 3.3 `internal/api`: HTTP
 
-- Roteamento com `net/http.ServeMux` (padrões com método e curinga, desde o Go 1.22): `POST /v1/secrets`, `POST /v1/secrets/{id}/consume`.
+- Roteamento com `net/http.ServeMux` (padrões com método e curinga, desde o Go 1.22): `POST /v1/secrets`, `GET /v1/secrets/{id}`, `POST /v1/secrets/{id}/consume` e `GET /healthz`; com a página web ligada, também `GET /`, `GET /s/{id}` e `GET /web/{file}`.
 - Limite de corpo via `http.MaxBytesReader`; *timeouts* de leitura/escrita no `http.Server` para impedir conexões lentas (Slowloris).
 - Leitura do JSON com `DisallowUnknownFields`.
 - Comparação do token com `crypto/subtle.ConstantTimeCompare`.
@@ -140,17 +145,21 @@ Limitador *token bucket* por IP, em memória, com expulsão de entradas antigas 
 
 ## 4. Fluxos de dados
 
-### Criar
-1. CLI lê o segredo (arquivo, `stdin` ou argumento).
-2. `seal.Seal` gera `K`, cifra e produz `payload`.
-3. CLI faz `POST /v1/secrets`. Servidor valida, gera `id`, grava e responde.
-4. CLI imprime `https://host/s/<id>#<K>`.
+### Criar (CLI)
+1. A CLI lê o segredo de um arquivo (`--file`) ou de `stdin`. Nunca de um argumento, que ficaria no histórico do shell.
+2. `seal.Seal` gera `K`, cifra e produz o `payload`. No `send`, `seal.SealTo` cifra para a chave pública do destinatário e não há `K`.
+3. A CLI faz `POST /v1/secrets`. O servidor valida, gera o `id`, grava e responde.
+4. A CLI imprime `https://host/s/<id>#<K>` (no modo destinatário, sem `#<K>`).
 
-### Ler
-1. CLI separa `id` e `K` do link (`internal/link`).
-2. `POST /v1/secrets/<id>/consume`. Servidor consome atomicamente e devolve `payload`.
-3. `seal.Open` decifra localmente. Falha (chave errada, dados adulterados) retorna erro sem texto parcial.
-4. O segredo vai para `stdout` (ou arquivo com permissão `0600`). A CLI **não** o grava em histórico.
+### Ler (CLI)
+1. A CLI separa `id` e `K` do link (`internal/link`).
+2. `GET /v1/secrets/<id>` diz, sem consumir, se há senha ou chave de destinatário.
+3. `POST /v1/secrets/<id>/consume`. O servidor consome atomicamente e devolve o `payload`.
+4. `seal.Open` (ou `seal.OpenWith`) decifra localmente. Falha (chave errada, dados adulterados) retorna erro sem texto parcial.
+5. O segredo vai para `stdout` (ou para um arquivo criado com permissão `0600`, com `--out`). A CLI **não** o grava em histórico.
+
+### Pelo navegador
+As páginas seguem os mesmos passos, com o `internal/seal` em WebAssembly, e a leitura só é consumida depois de um clique. A de envio cria apenas segredos v1; a de leitura não abre segredos do modo destinatário.
 
 ## 5. Dependências e por que cada uma
 
@@ -161,18 +170,20 @@ Princípio: **a biblioteca padrão primeiro**. Cada dependência externa aumenta
 | `crypto/rand` | stdlib | Aleatoriedade segura | n/a |
 | `crypto/hkdf` | stdlib (Go ≥ 1.24) | Derivação de chaves | `x/crypto/hkdf` (equivalente, mais antiga) |
 | `crypto/subtle` | stdlib | Comparação em tempo constante | n/a |
-| `crypto/mlkem`, `crypto/ecdh` | stdlib (Go ≥ 1.24) | KEM híbrido da fase 2 | `liboqs` (C, exige CGO, rejeitada) |
+| `crypto/hpke` | stdlib (Go ≥ 1.26) | HPKE com KEM híbrido (ML-KEM-768 + X25519) do modo destinatário | `liboqs` (C, exige CGO, rejeitada) |
 | `crypto/tls` | stdlib | TLS 1.3 com X25519MLKEM768 por padrão | n/a |
-| `net/http`, `log/slog`, `encoding/json`, `flag` | stdlib | Servidor, logs, JSON, CLI | `chi`, `gin`, `cobra`: adicionam peso sem necessidade para 3 rotas |
+| `net/http`, `log/slog`, `encoding/json`, `flag` | stdlib | Servidor, logs, JSON, CLI | `chi`, `gin`, `cobra`: adicionam peso sem necessidade para tão poucas rotas |
 | `golang.org/x/term` | mantida pelo time do Go | Ler a senha no terminal **sem eco** | `bufio` (mostraria a senha na tela) |
 | `golang.org/x/crypto` (`chacha20poly1305`, `argon2`) | mantida pelo time do Go | XChaCha20-Poly1305 e Argon2id | n/a, não estão na stdlib |
 | `modernc.org/sqlite` | externa | SQLite em Go puro (sem CGO) | `mattn/go-sqlite3` (exige compilador C e CGO; complica builds cruzados) |
 
 Ferramentas de desenvolvimento (não entram no binário): `govulncheck`, `golangci-lint`, `gosec`, CodeQL. Veja [DEVELOPMENT](DEVELOPMENT.md).
 
-## 6. Implantação (visão)
+## 6. Implantação
+
+O passo a passo está em [DEPLOY](DEPLOY.md).
 
 - Binário único `burnboxd` + arquivo SQLite. Pode rodar em uma VM pequena ou em contêiner.
 - **Sempre atrás de TLS**: diretamente no Go (`ListenAndServeTLS`) ou em um proxy reverso (Caddy, nginx). Exigir TLS 1.3.
-- Contêiner: imagem mínima (`scratch` ou `distroless`), usuário sem privilégios, sistema de arquivos somente leitura exceto o volume do banco.
+- Contêiner: imagem mínima (`distroless`), usuário sem privilégios; no Compose de [deploy](../deploy/compose.yaml), sistema de arquivos somente leitura, exceto o volume do banco e `/tmp`.
 - Backups do banco não são recomendados (o conteúdo é efêmero por natureza); se existirem, tratar como dados sensíveis.

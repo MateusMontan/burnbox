@@ -9,10 +9,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"time"
 
 	"golang.org/x/term"
@@ -36,7 +39,8 @@ Uso:
 
 Opções de create:
   --server URL          servidor (ou BURNBOX_SERVER). Token de criação: BURNBOX_API_TOKEN
-  --ttl 24h             validade (1m a 7d, conforme o servidor)
+  --ttl 7d              validade: 30m, 24h, 7d... Sem a opção vale o padrão do
+                        servidor (24h, ou o máximo dele, se for menor)
   --views 1             número de leituras permitidas (1 a 10)
   --file CAMINHO        lê o segredo de um arquivo em vez de stdin
   --trim                remove UMA quebra de linha final (útil com echo)
@@ -119,7 +123,8 @@ func (a *app) create(ctx context.Context, args []string, toRecipient bool) int {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(a.stderr)
 	serverFlag := fs.String("server", a.getenv("BURNBOX_SERVER"), "")
-	ttl := fs.Duration("ttl", 24*time.Hour, "")
+	var ttl ttlFlag
+	fs.Var(&ttl, "ttl", "")
 	views := fs.Int("views", 1, "")
 	file := fs.String("file", "", "")
 	trim := fs.Bool("trim", false, "")
@@ -136,6 +141,11 @@ func (a *app) create(ctx context.Context, args []string, toRecipient bool) int {
 	if fs.NArg() != 0 {
 		fmt.Fprintf(a.stderr, "%s não recebe argumentos; veja 'burnbox help'\n", name)
 		return 2
+	}
+	// Zero significa "não informado" para o cliente: um --ttl 0 explícito não
+	// pode virar o padrão do servidor em silêncio.
+	if ttl.set && ttl.d == 0 {
+		return a.fail("--ttl deve ser maior que zero")
 	}
 	var recipient seal.PublicKey
 	if toRecipient {
@@ -196,7 +206,7 @@ func (a *app) create(ctx context.Context, args []string, toRecipient bool) int {
 	}
 	defer clear(key)
 
-	res, err := cl.Create(ctx, client.CreateParams{Payload: payload, TTL: *ttl, MaxViews: *views, CorrelationID: *correlation})
+	res, err := cl.Create(ctx, client.CreateParams{Payload: payload, TTL: ttl.d, MaxViews: *views, CorrelationID: *correlation})
 	if err != nil {
 		return a.fail("%v", err)
 	}
@@ -221,6 +231,34 @@ func (a *app) create(ctx context.Context, args []string, toRecipient bool) int {
 		fmt.Fprintln(a.stderr, "Este segredo exige senha: envie a senha por OUTRO canal.")
 	}
 	return 0
+}
+
+// ttlFlag é o --ttl: o formato de time.ParseDuration, ou um número inteiro de
+// dias com o sufixo d.
+type ttlFlag struct {
+	d   time.Duration
+	set bool
+}
+
+func (f *ttlFlag) String() string { return "" }
+
+func (f *ttlFlag) Set(s string) error {
+	var d time.Duration
+	if days, ok := strings.CutSuffix(s, "d"); ok {
+		const day = 24 * time.Hour
+		n, err := strconv.ParseUint(days, 10, 63)
+		if err != nil || n > uint64(math.MaxInt64/day) {
+			return errors.New("número de dias inválido")
+		}
+		d = time.Duration(n) * day
+	} else {
+		var err error
+		if d, err = time.ParseDuration(s); err != nil {
+			return errors.New("use algo como 30m, 24h ou 7d")
+		}
+	}
+	f.d, f.set = d, true
+	return nil
 }
 
 // readSecret lê o segredo de --file ou de stdin (recusa terminal interativo,

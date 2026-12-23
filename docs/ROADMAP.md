@@ -26,7 +26,7 @@ Lista de tudo o que queremos fazer, em ordem. Legenda: `[x]` feito e testado · 
 **Criptografia**
 - [x] `internal/seal`: Seal/Open (XChaCha20-Poly1305, HKDF, padding, Argon2id opcional)
 - [x] Testes: ida e volta, adulteração de cada byte, truncamento, versão/flags, senha, unicidade de nonce, mensagens de erro sem segredos
-- [x] Fuzzing do `Open` e do `Parse` (executado por 15 s e 10 s, sem falhas; falta rodar por mais tempo)
+- [x] Fuzzing do `Open` e do `Parse` (curto em cada PR e 10 minutos por alvo toda semana, ver abaixo)
 - [x] **Vetores de teste** (`testdata/vectors.json`, com casos negativos) e formato v1 congelado ([ADR-013](DECISIONS.md#adr-013-vetores-de-teste-como-contrato-entre-linguagens))
 - [x] `internal/link`: montar e interpretar o link (`id` + `#K`)
 
@@ -55,7 +55,7 @@ Lista de tudo o que queremos fazer, em ordem. Legenda: `[x]` feito e testado · 
 - [x] Repositório público no GitHub com proteções: Dependabot, secret scanning, push protection, relato privado de vulnerabilidade, CodeQL e `main` protegida (CI verde obrigatório) ([DEVELOPMENT](DEVELOPMENT.md#publicando-no-github))
 - [x] Primeira execução do CI e correção do que falhou
 - [x] Revisão de segurança do código e correções: 6 achados corrigidos, `govulncheck` e `gosec` limpos ([SECURITY_REVIEW](SECURITY_REVIEW.md)). **Foi feita pelo próprio autor do código**; a revisão independente segue na Fase 4
-- [x] Cobertura de `internal/seal` em 91%
+- [x] Cobertura de `internal/seal` em 91% ao fim da Fase 1 (com o modo destinatário caiu para 85%, abaixo da meta de 90%)
 - [x] Fuzzing no CI: curto em cada PR e 10 minutos por alvo toda semana (`fuzz.yml`)
 - [x] TLS testado com certificado autoassinado (TLS 1.2 recusado; certificado desconhecido recusado pela CLI; criar e ler no CI)
 - [x] Teste manual do prompt de senha num terminal real (Windows, `keygen`)
@@ -94,7 +94,7 @@ Só começa com a Fase 1 concluída.
 
 ## Fase 3: Conforto de uso
 - [x] Página web de **leitura**, com CSP estrita e sem dependências de terceiros ([ADR-016](DECISIONS.md)); testada em Chromium, falta testar em celulares reais, Firefox e Safari
-- [x] Página web para **criar** segredos (`GET /`), testada em Chromium; o modo destinatário (chave pública) segue só na CLI
+- [x] Página web para **criar** segredos (`GET /`; no `main`, ainda sem release), testada em Chromium; o modo destinatário (chave pública) segue só na CLI
 - [ ] Segredos maiores via cifragem em blocos
 - [x] Guia de implantação com HTTPS ([DEPLOY](DEPLOY.md)); testado em `localhost`, falta num servidor com domínio real
 - [ ] Documentação em inglês
@@ -103,6 +103,24 @@ Só começa com a Fase 1 concluída.
 - [ ] Auditoria de segurança independente
 - [ ] Builds reproduzíveis verificados por terceiros
 - [ ] Possível cofre completo (contas, coleções), tratado como projeto à parte
+
+## Caminho para a 1.0.0
+
+A `1.0.0` é uma promessa de estabilidade: o formato e a API deixam de mudar de forma incompatível. Ela **não** significa que o projeto foi auditado.
+
+**Obrigatório**
+- [x] Decidir se o `id` entra no AAD: fica fora na `1.0.0` ([ADR-006](DECISIONS.md#adr-006-id-fora-do-aad))
+- [ ] Congelar o formato do segredo (v1 e v2) e a API, e escrever o que continua compatível entre versões
+- [ ] Testar num servidor de verdade, com certificado TLS público
+- [ ] Testar as páginas web no Firefox, no Safari e num celular (até aqui, só Chromium)
+- [ ] Atualizar os avisos do README e do [SECURITY](../SECURITY.md) para dizer o que a `1.0.0` garante e o que não garante
+
+**Muito recomendado (depende de outra pessoa)**
+- [ ] Revisão de fora do desenho criptográfico. Sem ela, a `1.0.0` pode sair, mas os avisos continuam dizendo que não houve auditoria
+
+**Pode ficar para depois**
+
+Cliente Go, token por cliente, integrações que faltam, segredos maiores, documentação em inglês e cofre completo.
 
 ## Ideias não comprometidas
 Integração com gerenciadores de CI/CD para injetar segredos temporários, PostgreSQL como armazenamento alternativo, métricas Prometheus.

@@ -47,6 +47,9 @@ const (
 
 	headerSize = 2
 
+	// MinPayload é o menor payload que existe: v1 sem senha, com um só bloco.
+	MinPayload = headerSize + NonceSize + BlockSize + TagSize
+
 	// MaxPayload é o tamanho máximo absoluto de um payload (64 KiB).
 	MaxPayload = 64 * 1024
 

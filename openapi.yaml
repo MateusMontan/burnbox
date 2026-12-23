@@ -9,6 +9,9 @@ info:
 
     Leitura destrutiva é `POST` (não `GET`) para que bots de pré-visualização não
     consumam o segredo. Segredo inexistente, expirado ou consumido responde igual (404).
+
+    Os erros usam application/problem+json; método ou rota desconhecidos respondem 404.
+    /healthz fica fora de /v1. A promessa de estabilidade proposta está em docs/COMPATIBILITY.md.
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -53,10 +56,20 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CreateResponse" }
         "400": { $ref: "#/components/responses/Problem" }
-        "401": { $ref: "#/components/responses/Problem" }
+        "401":
+          description: Token ausente ou errado
+          headers:
+            WWW-Authenticate:
+              schema: { type: string, const: Bearer }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
+        "415": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
-        "429": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RetryLater" }
+        "500": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/RetryLater" }
   /v1/secrets/{id}:
     get:
       operationId: getSecretMeta
@@ -69,7 +82,8 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Meta" }
         "404": { $ref: "#/components/responses/Problem" }
-        "429": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RetryLater" }
+        "500": { $ref: "#/components/responses/Problem" }
   /v1/secrets/{id}/consume:
     post:
       operationId: consumeSecret
@@ -82,7 +96,8 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ConsumeResponse" }
         "404": { $ref: "#/components/responses/Problem" }
-        "429": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RetryLater" }
+        "500": { $ref: "#/components/responses/Problem" }
   /healthz:
     get:
       operationId: health
@@ -96,6 +111,7 @@ paths:
                 type: object
                 properties:
                   status: { type: string, const: ok }
+        "503": { $ref: "#/components/responses/Problem" }
 components:
   securitySchemes:
     bearerAuth:
@@ -114,15 +130,34 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
+    RetryLater:
+      description: Tente de novo depois (429 limite de taxa; 503 armazenamento cheio)
+      headers:
+        Retry-After:
+          description: Segundos de espera
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
   schemas:
     CreateRequest:
       type: object
       required: [payload]
+      additionalProperties: false
       properties:
         payload:
           type: string
-          description: base64url sem padding; decodificado, no máximo 64 KiB, formato v1.
-        ttl_seconds: { type: integer, minimum: 60, maximum: 604800, default: 86400 }
+          description: >-
+            base64url sem padding; decodificado, no máximo BURNBOX_MAX_PAYLOAD (padrão e teto 64 KiB),
+            formato v1 (chave no link) ou v2 (chave pública do destinatário).
+        ttl_seconds:
+          type: integer
+          minimum: 60
+          maximum: 2592000
+          default: 86400
+          description: >-
+            O máximo real é o BURNBOX_MAX_TTL do servidor (padrão 604800; até 2592000). Se omitido,
+            vale 86400 ou o máximo do servidor, o que for menor.
         max_views: { type: integer, minimum: 1, maximum: 10, default: 1 }
         correlation_id:
           type: string

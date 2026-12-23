@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/MateusMontan/burnbox/internal/format"
 )
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
@@ -37,22 +39,36 @@ func TestOverrides(t *testing.T) {
 
 func TestInvalid(t *testing.T) {
 	bad := map[string]map[string]string{
-		"payload pequeno":  {"BURNBOX_MAX_PAYLOAD": "10"},
-		"payload enorme":   {"BURNBOX_MAX_PAYLOAD": "99999999"},
-		"ttl curto":        {"BURNBOX_MAX_TTL": "5"},
-		"ttl longo":        {"BURNBOX_MAX_TTL": "99999999"},
-		"não é número":     {"BURNBOX_RATE_PER_MIN": "muitos"},
-		"taxa negativa":    {"BURNBOX_RATE_PER_MIN": "-1"},
-		"token curto":      {"BURNBOX_API_TOKEN": "curto"},
-		"proxy inválido":   {"BURNBOX_TRUSTED_PROXIES": "banana"},
-		"tls só com cert":  {"BURNBOX_TLS_CERT": "a.pem"},
-		"tls só com chave": {"BURNBOX_TLS_KEY": "a.key"},
-		"cota negativa":    {"BURNBOX_MAX_TOTAL_BYTES": "-5"},
+		"payload pequeno":                   {"BURNBOX_MAX_PAYLOAD": "10"},
+		"payload sem lugar para um segredo": {"BURNBOX_MAX_PAYLOAD": "297"},
+		"payload enorme":                    {"BURNBOX_MAX_PAYLOAD": "99999999"},
+		"ttl curto":                         {"BURNBOX_MAX_TTL": "5"},
+		"ttl longo":                         {"BURNBOX_MAX_TTL": "99999999"},
+		"não é número":                      {"BURNBOX_RATE_PER_MIN": "muitos"},
+		"taxa negativa":                     {"BURNBOX_RATE_PER_MIN": "-1"},
+		"token curto":                       {"BURNBOX_API_TOKEN": "curto"},
+		"proxy inválido":                    {"BURNBOX_TRUSTED_PROXIES": "banana"},
+		"tls só com cert":                   {"BURNBOX_TLS_CERT": "a.pem"},
+		"tls só com chave":                  {"BURNBOX_TLS_KEY": "a.key"},
+		"cota negativa":                     {"BURNBOX_MAX_TOTAL_BYTES": "-5"},
 	}
 	for name, m := range bad {
 		if _, err := FromEnv(env(m)); err == nil {
 			t.Errorf("%s: deveria falhar", name)
 		}
+	}
+}
+
+// 298 bytes é o menor payload que existe (v1 sem senha, segredo de até 255
+// bytes): versão, flags, nonce (24), um bloco (256) e tag (16).
+func TestSmallestMaxPayload(t *testing.T) {
+	c, err := FromEnv(env(map[string]string{"BURNBOX_MAX_PAYLOAD": "298"}))
+	if err != nil || c.MaxPayload != 298 {
+		t.Fatalf("298 deveria ser aceito: %v", err)
+	}
+	smallest := format.Build(0, nil, make([]byte, format.NonceSize), make([]byte, format.BlockSize+format.TagSize))
+	if _, err := format.Parse(smallest); err != nil || len(smallest) != 298 {
+		t.Fatalf("menor payload: %d bytes, %v", len(smallest), err)
 	}
 }
 

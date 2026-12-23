@@ -91,7 +91,8 @@ func New(server *url.URL, token string, httpClient *http.Client) (*Client, error
 
 // CreateParams são os parâmetros de criação.
 type CreateParams struct {
-	Payload  []byte
+	Payload []byte
+	// TTL zero não é enviado: vale o padrão do servidor.
 	TTL      time.Duration
 	MaxViews int
 	// CorrelationID é opcional e o servidor o vê em texto claro.
@@ -108,9 +109,11 @@ type CreateResult struct {
 // Create envia um payload cifrado.
 func (c *Client) Create(ctx context.Context, p CreateParams) (CreateResult, error) {
 	fields := map[string]any{
-		"payload":     b64.EncodeToString(p.Payload),
-		"ttl_seconds": int(p.TTL / time.Second),
-		"max_views":   p.MaxViews,
+		"payload":   b64.EncodeToString(p.Payload),
+		"max_views": p.MaxViews,
+	}
+	if p.TTL != 0 {
+		fields["ttl_seconds"] = int(p.TTL / time.Second)
 	}
 	if p.CorrelationID != "" { // um servidor antigo recusa campo desconhecido
 		fields["correlation_id"] = p.CorrelationID

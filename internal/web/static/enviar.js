@@ -63,11 +63,17 @@ async function create(event) {
   const token = $("token").value.trim();
   if (token) headers.Authorization = "Bearer " + token;
 
+  // Validade deixada no padrão não é enviada: quem decide é o servidor, que a
+  // reduz ao máximo dele em vez de recusar. A data real aparece no resumo.
+  const ttl = $("ttl");
+  const body = { payload: sealed.payload, max_views: views };
+  if (!ttl.options[ttl.selectedIndex].defaultSelected) body.ttl_seconds = Number(ttl.value);
+
   let created;
   try {
     const response = await fetch("v1/secrets", {
       method: "POST", headers, cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
-      body: JSON.stringify({ payload: sealed.payload, ttl_seconds: Number($("ttl").value), max_views: views }),
+      body: JSON.stringify(body),
     });
     if (!response.ok) throw Object.assign(new Error("api"), { status: response.status });
     created = await response.json();

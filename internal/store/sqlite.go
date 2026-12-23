@@ -22,6 +22,10 @@ CREATE TABLE IF NOT EXISTS secrets (
 CREATE INDEX IF NOT EXISTS secrets_expires_at ON secrets(expires_at);
 `
 
+// schemaVersion vai em PRAGMA user_version. Aumente ao mudar o schema. Bancos
+// anteriores a esse registro têm versão 0 e são completados na abertura.
+const schemaVersion = 1
+
 // SQLite implementa Store sobre um arquivo SQLite.
 type SQLite struct {
 	db       *sql.DB
@@ -51,6 +55,18 @@ func OpenSQLite(path string, maxTotalBytes int64, opts ...Option) (*SQLite, erro
 	// volume, e torna o consumo atômico trivial de raciocinar.
 	db.SetMaxOpenConns(1)
 
+	// Antes de qualquer mudança no schema: um banco de uma versão mais nova
+	// pode ter regras que este binário desconhece.
+	var version int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("store: schema version: %w", err)
+	}
+	if version > schemaVersion {
+		_ = db.Close()
+		return nil, fmt.Errorf("store: o banco usa o schema %d e este binário só conhece até o %d; use uma versão mais nova do burnboxd", version, schemaVersion)
+	}
+
 	if _, err := db.Exec(schema); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("store: migrate: %w", err)
@@ -65,6 +81,13 @@ func OpenSQLite(path string, maxTotalBytes int64, opts ...Option) (*SQLite, erro
 	}
 	if s.events {
 		if _, err := db.Exec(outboxSchema); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("store: migrate: %w", err)
+		}
+	}
+	// Só depois de tudo aplicado: se falhar no meio, a próxima abertura repete.
+	if version < schemaVersion {
+		if _, err := db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, schemaVersion)); err != nil {
 			_ = db.Close()
 			return nil, fmt.Errorf("store: migrate: %w", err)
 		}
