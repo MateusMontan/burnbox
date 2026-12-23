@@ -10,10 +10,24 @@ erro() { echo "ERRO: $*" >&2; exit 1; }
 cd "$(dirname "$0")"
 
 if ! docker compose version >/dev/null 2>&1; then
-  command -v apt-get >/dev/null || erro "só Ubuntu/Debian; instale o Docker com Compose e rode de novo"
+  command -v apt-get >/dev/null || erro "só Ubuntu; em outro sistema, instale o Docker com Compose e rode de novo"
   echo "Instalando o Docker..."
   apt-get update -q
   apt-get install -y -q docker.io docker-compose-v2 curl openssl
+fi
+
+# Compilar a imagem não cabe bem em 1 GB de RAM: cria 2 GB de swap.
+meminfo=${MEMINFO:-/proc/meminfo}
+swapfile=${SWAPFILE:-/swapfile}
+fstab=${FSTAB:-/etc/fstab}
+memoria=$(awk '/^(MemTotal|SwapTotal):/ {t+=$2} END {print t+0}' "$meminfo")
+if [ "$memoria" -lt 2500000 ] && [ ! -e "$swapfile" ]; then
+  echo "Pouca memória: criando 2 GB de swap..."
+  fallocate -l 2G "$swapfile"
+  chmod 600 "$swapfile"
+  mkswap "$swapfile" >/dev/null
+  swapon "$swapfile"
+  echo "$swapfile none swap sw 0 0" >>"$fstab"
 fi
 
 read -r -p "Subdomínio do DuckDNS (só o nome, sem .duckdns.org): " sub
