@@ -2,6 +2,8 @@
 
 **Data:** 2026-12-19 · **Escopo:** todo o código Go do MVP (`cmd/`, `internal/`) · **Versão:** anterior ao primeiro commit.
 
+> **Escopo:** só o MVP. O **modo destinatário** (formato v2), as **páginas web**, os **webhooks** (com `correlation_id` e `ref`) e os arquivos de implantação vieram depois e **não passaram por esta revisão**.
+
 > **Limite desta revisão:** foi feita pelo **mesmo autor do código** (uma IA), com ferramentas automáticas e leitura manual. Isso encontra falhas reais, como as abaixo, mas **não substitui uma revisão independente**. Autores tendem a não ver os próprios erros. A auditoria externa continua no [ROADMAP](ROADMAP.md) (Fase 4).
 
 ## O que foi feito
@@ -85,7 +87,11 @@ Fuzzing por minutos é uma amostra, não uma prova: ele deve rodar por mais temp
 
 ## Atualização de 2026-12-23
 
-Depois da revisão: o `-race` e o Dockerfile passaram a rodar no CI, o TLS foi testado com certificado autoassinado, entraram golangci-lint, CodeQL e fuzzing semanal. Continuam sem verificação: certificado público em servidor real, prompt de senha em terminal real e revisão independente.
+Depois da revisão: o `-race` e o Dockerfile passaram a rodar no CI, o TLS foi testado com certificado autoassinado, entraram golangci-lint, CodeQL e fuzzing semanal. O prompt de senha foi testado manualmente num terminal real no Windows, com o `keygen` (os outros prompts e sistemas não foram). Continuam sem verificação: certificado público em servidor real e revisão independente.
+
+Dos riscos residuais: o formato v2 não resolveu R3 nem R4, que seguem em aberto; a cobertura de R10 era 91% ao fim da Fase 1 e, com o modo destinatário, está em 85%.
+
+Esta atualização não é uma nova revisão.
 
 ## Como repetir
 

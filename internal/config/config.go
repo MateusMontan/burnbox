@@ -105,8 +105,8 @@ func FromEnv(getenv func(string) string) (Config, error) {
 
 func (c Config) validate() error {
 	switch {
-	case c.MaxPayload < format.BlockSize || c.MaxPayload > format.MaxPayload:
-		return fmt.Errorf("config: BURNBOX_MAX_PAYLOAD deve estar entre %d e %d", format.BlockSize, format.MaxPayload)
+	case c.MaxPayload < format.MinPayload || c.MaxPayload > format.MaxPayload:
+		return fmt.Errorf("config: BURNBOX_MAX_PAYLOAD deve estar entre %d e %d", format.MinPayload, format.MaxPayload)
 	case c.MaxTTL < MinTTL || c.MaxTTL > 30*24*time.Hour:
 		return fmt.Errorf("config: BURNBOX_MAX_TTL deve estar entre %d e %d segundos", int(MinTTL.Seconds()), 30*24*3600)
 	case c.RatePerMin < 0:

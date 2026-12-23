@@ -26,7 +26,7 @@ O servidor recebe apenas `payload`. A chave `K` vive só no link.
 
 - **O que:** `crypto/rand` (biblioteca padrão do Go).
 - **Por quê:** usa o gerador aleatório criptograficamente seguro do sistema operacional (CSPRNG). Toda a segurança depende de chaves imprevisíveis.
-- **Regra:** **nunca** usar `math/rand` para nada sensível. O linter do CI (gosec/golangci-lint) bloqueia esse import em código de segurança.
+- **Regra:** **nunca** usar `math/rand` para nada sensível. O `gosec`, no CI, aponta o uso dele (regra G404).
 - **Usado para:** a chave `K` (32 bytes), os nonces (24 bytes), o salt do Argon2id (16 bytes) e o `id` do segredo (16 bytes).
 
 ---
@@ -116,7 +116,7 @@ Um adversário pode gravar hoje tráfego cifrado com troca de chaves clássica e
 
 ### O que isso significa para o burnbox
 
-1. **MVP:** a chave do segredo **não é trocada por nenhum algoritmo de chave pública**: ela viaja no link, por um canal que você escolhe. Logo, a cifragem do segredo em si não depende de algo que Shor quebre.
+1. **Modo link:** a chave do segredo **não é trocada por nenhum algoritmo de chave pública**: ela viaja no link, por um canal que você escolhe. Logo, a cifragem do segredo em si não depende de algo que Shor quebre.
 2. **Transporte (TLS):** o servidor Go 1.24+ negocia por padrão a troca híbrida **X25519MLKEM768** com clientes que a suportem, protegendo a conexão contra "colete agora, decifre depois". Isso vem da biblioteca padrão; não escrevemos nada. A documentação de deploy exige Go ≥ 1.24 e TLS 1.3.
 3. **Modo destinatário:** quando o segredo é cifrado para uma chave pública (em vez de levar a chave no link), a troca de chave é híbrida: X25519 **e** ML-KEM-768. Fica segura se *pelo menos um* dos dois resistir. Esquema abaixo.
 
@@ -163,17 +163,17 @@ A **identidade** é guardada em arquivo, cifrada com Argon2id (mesmos parâmetro
 - **Não autentica o remetente.** Quem tem o link pode ter criado o segredo ou apenas o interceptado. Se isso importa, combine o link por um canal autenticado.
 - **Não protege contra quem lê o link antes do destinatário.** Se alguém abrir o link primeiro, o destinatário verá que o segredo já foi consumido, o que é um **sinal de alerta**, não uma prevenção.
 - **Não protege um endpoint comprometido** (malware, keylogger, terminal gravado).
-- **A senha é usada como bytes UTF-8 exatamente como digitada, sem normalização Unicode.** Um "é" digitado como um caractere ou como "e" mais acento gera bytes diferentes e, portanto, uma chave diferente. Hoje, evite acentos em senhas; a normalização fica para o `v2` ([SECURITY_REVIEW R3](SECURITY_REVIEW.md#riscos-residuais-conhecidos-e-não-corrigidos)).
-- **O XChaCha20-Poly1305 não é "key-committing":** em teoria dá para fabricar um payload que abre sob duas chaves diferentes. Isso não afeta este modelo de uso (R4), mas deve ser reavaliado no `v2`.
+- **A senha é usada como bytes UTF-8 exatamente como digitada, sem normalização Unicode.** Um "é" digitado como um caractere ou como "e" mais acento gera bytes diferentes e, portanto, uma chave diferente. Hoje, evite acentos em senhas. A normalização era cogitada para o `v2`, mas o formato v2 (modo destinatário, sem senha no segredo) não a trouxe: segue como decisão em aberto para uma versão futura ([SECURITY_REVIEW R3](SECURITY_REVIEW.md#riscos-residuais-conhecidos-e-não-corrigidos)).
+- **O XChaCha20-Poly1305 não é "key-committing":** em teoria dá para fabricar um payload que abre sob duas chaves diferentes. Isso não afeta este modelo de uso (R4). O `v2` não mudou esse ponto (o ChaCha20-Poly1305 usado no HPKE também não é), e a reavaliação segue em aberto.
 - **Metadados são visíveis ao servidor:** IP, horário, faixa de tamanho, TTL. Veja o [THREAT_MODEL](THREAT_MODEL.md).
 
 ---
 
-## 8. Como a composição será testada
+## 8. Como a composição é testada
 
-- **Vetores conhecidos:** testes que confirmam que as primitivas (via bibliotecas) se comportam conforme os vetores publicados nas RFCs.
+- **Vetores do formato:** `testdata/vectors.json` (v1) e `vectors_v2.json` (v2) congelam o formato do burnbox. O projeto **não** repete os vetores publicados nas RFCs: a conformidade das primitivas fica por conta das bibliotecas.
 - **Ida e volta:** `Open(Seal(x)) == x` para tamanhos 0, 1, 255, 256, 257 e o máximo.
 - **Falhas obrigatórias:** alterar qualquer byte do payload, trocar versão/flags, truncar, usar chave ou senha errada: tudo deve **falhar** e nunca devolver dados.
-- **Unicidade:** dois `Seal` do mesmo texto com a mesma chave geram payloads diferentes (nonce novo).
+- **Unicidade:** dois `Seal` do mesmo texto geram chaves e payloads diferentes.
 - **Fuzzing:** `go test -fuzz` no decodificador do payload (o código que lê dados não confiáveis).
 - **Sem segredo em log:** testes garantem que chaves, senhas e texto claro nunca aparecem em mensagens de erro ou logs.

@@ -51,4 +51,8 @@ jobs:
       - name: Publicar
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/* --prerelease --generate-notes --title "${GITHUB_REF_NAME}"
+        # Pré-lançamento só para 0.x e versões com sufixo (ex.: v1.0.0-rc.1).
+        run: |
+          flags=()
+          case "${GITHUB_REF_NAME}" in v0.*|*-*) flags+=(--prerelease) ;; esac
+          gh release create "${GITHUB_REF_NAME}" dist/* "${flags[@]}" --generate-notes --title "${GITHUB_REF_NAME}"

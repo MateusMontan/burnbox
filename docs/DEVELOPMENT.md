@@ -20,7 +20,7 @@ Feche e reabra o terminal e confirme:
 go version
 ```
 
-## 2. Comandos do dia a dia (quando houver código)
+## 2. Comandos do dia a dia
 
 ```powershell
 go build ./...          # compila tudo
@@ -73,25 +73,22 @@ go test ./internal/seal -run TestVectors -update
 go test -fuzz=FuzzOpen -fuzztime=60s ./internal/seal
 ```
 
-**Cobertura mínima exigida no CI:** `internal/seal` ≥ 90%, demais ≥ 80%. Cobertura não prova segurança, mas cobertura baixa em criptografia é sinal de risco.
+**Cobertura:** o CI exige só **60% no total**. As metas por pacote (`internal/seal` ≥ 90%, demais ≥ 80%) são nossas e não são verificadas automaticamente. Cobertura não prova segurança, mas cobertura baixa em criptografia é sinal de risco.
 
 ## 4. Integração contínua (GitHub Actions)
 
-Um workflow em `.github/workflows/ci.yml` rodará a cada push e PR:
+O workflow `.github/workflows/ci.yml` roda em cada PR e em cada push no `main`, em quatro jobs:
 
-1. `go build`, `go vet`, `go test -race`
-2. `golangci-lint` (inclui `gosec`, que detecta usos inseguros como `math/rand` em contexto sensível)
-3. `govulncheck`
-4. **CodeQL**, análise de segurança do GitHub para Go
-5. Verificação da regra de arquitetura: `internal/api` e `internal/store` **não** importam `internal/seal`
-6. Verificação de que `go.mod` e `go.sum` estão consistentes (`go mod tidy` sem diferenças)
+| Job | O que faz |
+|---|---|
+| `test` | Gera a página web, `go build`, testes de `internal/seal` e `internal/link` em WebAssembly, `go vet`, `go test -race` (inclui a regra de arquitetura de `internal/archtest`), cobertura mínima de 60% no total, `golangci-lint`, validação do `openapi.yaml`, ponta a ponta com TLS e `go mod tidy` sem diferenças |
+| `fuzz` | Fuzzing curto de `seal.Open` e `format.Parse` |
+| `security` | `govulncheck` e, num passo separado, `gosec` |
+| `docker` | Constrói a imagem e faz um teste de fumaça |
 
-Além disso, ligar no GitHub (Settings → Code security):
+Há ainda o `fuzz.yml` (10 minutos por alvo, toda semana) e o `release.yml`. O **CodeQL** está ligado pela configuração padrão do GitHub, sem workflow no repositório.
 
-- **Dependabot** (alertas e atualizações automáticas)
-- **Secret scanning** e **push protection** (impede subir chaves por engano)
-- **Private vulnerability reporting** (canal do [SECURITY.md](../SECURITY.md))
-- Proteção do branch `main`: exigir PR, CI verde e commits assinados
+Ligados no GitHub: **Dependabot**, **secret scanning** com **push protection** e **private vulnerability reporting** (canal do [SECURITY.md](../SECURITY.md)). A proteção do branch `main` exige apenas que os quatro jobs passem; **não** exige PR, revisão nem commits assinados.
 
 ## 5. Convenções de código
 
@@ -100,28 +97,21 @@ Além disso, ligar no GitHub (Settings → Code security):
 - Contexto (`context.Context`) em toda operação de E/S.
 - Comparação de segredos só com `crypto/subtle`.
 - Proibido: `math/rand` em código de segurança, criptografia própria, logar payloads/chaves/senhas.
-- Todo código criptográfico novo exige revisão de pelo menos uma segunda pessoa e atualização do [THREAT_MODEL](THREAT_MODEL.md).
+- Todo código criptográfico novo exige revisão de pelo menos uma segunda pessoa e atualização do [THREAT_MODEL](THREAT_MODEL.md). É a regra para contribuições: o código criptográfico atual ainda não teve essa segunda revisão.
 
 ## 6. Releases e cadeia de suprimentos
 
 - Versionamento semântico; tags `vX.Y.Z`.
-- Builds reproduzíveis: `go build -trimpath -buildvcs=true` e `CGO_ENABLED=0`.
-- Binários publicados com **checksum SHA-256** e **assinatura** (cosign ou GitHub Artifact Attestations).
+- Builds com `go build -trimpath` e `CGO_ENABLED=0`, para serem reproduzíveis (ainda não verificado por terceiros).
+- Binários publicados com **checksum SHA-256** e **atestado de procedência** (GitHub Artifact Attestations).
 - **SBOM** gerado a cada release.
 
 ## Publicando no GitHub
 
-Checklist antes da primeira publicação:
+Feito: o repositório é público. A lista abaixo era a conferência antes da primeira publicação.
 
-1. ~~Adicionar o arquivo `LICENSE`~~ (feito: texto oficial da Apache-2.0, 11357 bytes).
-2. Confirmar que **nenhum segredo** está no histórico (`git log -p` e *secret scanning*).
-3. Criar o repositório, enviar, ativar as proteções da seção 4.
-4. Manter no README o aviso de que o projeto **não foi auditado**.
+1. ~~Adicionar o arquivo `LICENSE`~~ (texto oficial da Apache-2.0).
+2. ~~Confirmar que **nenhum segredo** está no histórico.~~
+3. ~~Criar o repositório, enviar e ativar as proteções da seção 4.~~
 
-Comandos (após `go` instalado e o repositório criado no GitHub):
-
-```powershell
-git init
-git add .
-git commit -m "docs: documentação inicial do projeto"
-```
+Continua valendo: manter no README o aviso de que o projeto **não foi auditado**.

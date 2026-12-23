@@ -32,13 +32,19 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
+	return newEnvTTL(t, 7*24*time.Hour)
+}
+
+// newEnvTTL é newEnv com outro BURNBOX_MAX_TTL.
+func newEnvTTL(t *testing.T, maxTTL time.Duration) *env {
+	t.Helper()
 	e := &env{t: t}
 	st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "e2e.db"), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	cfg := config.Config{MaxPayload: format.MaxPayload, MaxTTL: 7 * 24 * time.Hour}
+	cfg := config.Config{MaxPayload: format.MaxPayload, MaxTTL: maxTTL}
 	h := api.New(api.Options{Store: st, Config: cfg})
 
 	e.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

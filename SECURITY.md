@@ -2,7 +2,7 @@
 
 ## Status do projeto
 
-O burnbox é um **MVP pré-1.0 que não passou por auditoria externa** (só por uma [revisão do próprio autor](docs/SECURITY_REVIEW.md)). Não use para proteger segredos reais até existir uma release que declare o contrário explicitamente.
+O burnbox é um **MVP pré-1.0 que não passou por auditoria externa** (só por uma [revisão do próprio autor](docs/SECURITY_REVIEW.md), que cobre apenas o MVP). Não use para proteger segredos reais até existir uma release que declare o contrário explicitamente.
 
 ## Como reportar uma vulnerabilidade
 
@@ -32,7 +32,7 @@ Veja também o [modelo de ameaças](docs/THREAT_MODEL.md), que lista o que já �
 
 ## Versões suportadas
 
-Apenas a versão mais recente recebe correções de segurança, enquanto o projeto estiver antes da `v1.0`.
+Apenas a release mais recente recebe correções de segurança; versões anteriores não são mantidas. Se isso mudar, esta seção será atualizada.
 
 ## Boa-fé
 

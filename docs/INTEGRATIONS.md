@@ -2,7 +2,7 @@
 
 Este documento descreve como o burnbox pode conversar com outros projetos do mesmo autor, **onde isso faz sentido e onde não faz**.
 
-> **Status: proposta de design.** Os projetos vizinhos foram avaliados pelo README e pela estrutura de pastas. **O código deles ainda não foi lido a fundo**; cada ponto marcado com "validar" precisa ser confirmado no código antes de implementar.
+> **Status:** a auditoria do `credit-messaging` (§4.2) está **implementada**. As demais integrações são **proposta de design**: os projetos foram avaliados pelo README e pela estrutura de pastas, e cada ponto marcado com "validar" precisa ser confirmado no código antes de implementar.
 
 ---
 
@@ -21,11 +21,11 @@ Este documento descreve como o burnbox pode conversar com outros projetos do mes
 | API REST `v1` | Criar e consumir segredos ([API](API.md)) | 1 |
 | Formato de payload versionado | Especificado em [CRYPTOGRAPHY §5](CRYPTOGRAPHY.md#5-formato-do-payload-v1) | 1 |
 | **Vetores de teste** | Arquivo `testdata/vectors.json` com entradas e saídas esperadas, para provar que uma implementação em outra linguagem é compatível | 1 |
-| **Cliente Go público** (`pkg/burnbox`) | Para projetos escritos em Go | 1.5 |
-| `correlation_id` | Rótulo opaco, escolhido por quem cria, que volta nos webhooks para correlacionar eventos | 1.5 |
+| Cliente Go público (`pkg/burnbox`) | Para projetos escritos em Go. **Ainda não existe** | planejado |
+| `correlation_id` (só no `main`, sem release ainda) | Rótulo opaco, escolhido por quem cria, que volta nos webhooks para correlacionar eventos | 1.5 |
 | `ref` | Identificador **derivado** do `id` (não permite ler o segredo), seguro para guardar em logs e bancos | 1.5 |
 | **Webhook assinado** | Avisa "criado", "consumido" e "expirado" sem nunca enviar conteúdo | 1.5 |
-| Token por cliente | Um token de criação por projeto integrado, revogável | 2 |
+| Token por cliente | Um token de criação por projeto integrado, revogável. **Ainda não existe**: há um único `BURNBOX_API_TOKEN` | planejado |
 
 ### Por que cada projeto precisa de um cliente de cifragem
 
@@ -33,7 +33,7 @@ Como o burnbox é **zero-knowledge**, o servidor não cifra nada: **quem cria o 
 
 | Linguagem | Primitivas disponíveis | Observação |
 |---|---|---|
-| Go | `x/crypto` (`chacha20poly1305`, `argon2`) + `crypto/hkdf` | Cliente oficial em `pkg/burnbox` |
+| Go | `x/crypto` (`chacha20poly1305`, `argon2`) + `crypto/hkdf` | Ainda não há cliente público: `internal/seal` não pode ser importado por outros módulos |
 | PHP | libsodium (`sodium_crypto_aead_xchacha20poly1305_ietf_*`, Argon2id) e `hash_hkdf` | **Validar** que a extensão `sodium` está ativa na imagem Docker do projeto |
 | TypeScript/Workers | WebCrypto **não** tem XChaCha20-Poly1305; usar uma biblioteca auditada (por exemplo `@noble/ciphers` e `@noble/hashes`) | É uma dependência nova a justificar no projeto cliente |
 
@@ -84,7 +84,7 @@ proposta.aprovada ──► notification.q ──► Consumer de notificação (
 - Feature flag (`BURNBOX_ENABLED`): desligada, o fluxo atual continua igual.
 - Adicionar o `burnboxd` ao `docker-compose.yml` como mais um serviço.
 
-### 4.2 Auditoria: webhook do burnbox entra pelo pipeline existente
+### 4.2 Auditoria: webhook do burnbox entra pelo pipeline existente (implementada)
 
 **Problema:** saber **quando** o destinatário abriu o segredo (ou se ele expirou sem ser lido) é útil para auditoria e para suporte.
 
@@ -93,16 +93,16 @@ proposta.aprovada ──► notification.q ──► Consumer de notificação (
 ```
 burnboxd ──webhook assinado (HMAC)──► POST /api/webhooks/burnbox   (proposals-api)
                                            │ valida HMAC sobre o corpo cru + janela de tempo
-                                           │ grava na outbox (mesma transação, idempotente por event_id)
+                                           │ grava na outbox (idempotente por event_id)
                                            ▼
-                              relay ──► exchange "proposals" ──► audit.q ──► audit-consumer (NestJS) ──► MongoDB
-                              routing key sugerida: burnbox.segredo.consumido
+                              relay ──► broker ──► audit.q (ou Kafka) ──► audit-consumer (NestJS) ──► MongoDB
+                              routing keys: burnbox.segredo.{criado,consumido,esgotado,expirado}
 ```
 
-- É **o mesmo padrão** que você já construiu para o webhook de assinatura do parceiro (`SignatureWebhookController`: HMAC do corpo cru, tolerância a chegar fora de ordem). Reaproveite o raciocínio e os testes.
+- Segue o mesmo padrão do webhook de assinatura do parceiro (HMAC do corpo cru).
 - O `correlation_id` (`proposal-1042`) liga o evento à proposta sem expor nada sensível.
-- **Validar:** se a `audit.q` já está ligada à exchange com um *binding* que aceite a nova routing key (o README descreve a topologia, mas o `Topology.php` precisa ser conferido).
-- O webhook da fase 1.5 usa o formato descrito em [API: Webhooks](API.md#webhooks).
+- O `burnboxd` entra no `docker-compose.yml` de lá num perfil opcional; sem `BURNBOX_WEBHOOK_SECRET`, o endpoint não existe.
+- Testada em ambiente local ([ROADMAP](ROADMAP.md#fase-15-integrações)). Formato do webhook em [API: Webhooks](API.md#webhooks).
 
 ### 4.3 Uso operacional (sem código)
 
@@ -126,7 +126,7 @@ Limitações a considerar:
 
 Uma página para escritório de contabilidade tem um caso natural: o **cliente enviar documentos sensíveis ao escritório**. Isso **não** é o modelo de "segredo de uso único por link": é o **modo destinatário com chave pública** da Fase 2 ([CRYPTOGRAPHY §6](CRYPTOGRAPHY.md#6-onde-entra-a-criptografia-pós-quântica)): o escritório publica sua chave pública (X25519 + ML-KEM-768), e o cliente cifra para ela.
 
-Antes de ser viável precisa de: modo destinatário, payloads maiores (hoje 64 KiB), interface web com CSP estrita e revisão externa. Fica registrado como direção, **não como compromisso**.
+O modo destinatário já existe, mas só na CLI. Antes de ser viável ainda precisa de: payloads maiores (hoje 64 KiB), uma página web que cifre para a chave pública (a de envio atual não faz isso) e revisão externa. Fica registrado como direção, **não como compromisso**.
 
 ## 7. Fluxo pessoal: `modelo-relatorio-qa-ux`
 
@@ -165,9 +165,9 @@ Checklist para PHP, TypeScript ou qualquer outra:
 
 ## 10. Ordem sugerida
 
-1. Concluir a **Fase 1** do burnbox (MVP, com vetores de teste).
-2. **Fase 1.5:** cliente Go, `correlation_id`/`ref`, webhook.
-3. Integrar com o `credit-messaging`: primeiro 4.2 (auditoria via webhook, que não exige cifrar em PHP), depois 4.1 (notificação, que exige o cliente PHP e os vetores).
+1. ~~Concluir a **Fase 1** do burnbox (MVP, com vetores de teste).~~
+2. **Fase 1.5:** `correlation_id`/`ref` e webhook (feitos); cliente Go (não feito).
+3. Integrar com o `credit-messaging`: primeiro 4.2 (auditoria via webhook, que não exige cifrar em PHP; feita), depois 4.1 (notificação, que exige o cliente PHP e os vetores).
 4. Só então avaliar o `formulario-planilha-whatsapp`.
 
 A ordem do passo 3 é deliberada: o webhook exercita o contrato sem pôr criptografia dentro de outro projeto.

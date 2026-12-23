@@ -2,7 +2,7 @@
 
 Termos técnicos usados no projeto, em ordem alfabética, explicados de forma direta.
 
-**AAD (Additional Authenticated Data).** Dados que não são cifrados, mas **são autenticados** junto do texto cifrado. Se alguém mudar esses dados, a decifragem falha. Aqui: o rótulo `"burnbox/v1"` e as flags.
+**AAD (Additional Authenticated Data).** Dados que não são cifrados, mas **são autenticados** junto do texto cifrado. Se alguém mudar esses dados, a decifragem falha. Aqui: o rótulo `"burnbox/v1"` e as flags (v1), ou o cabeçalho com o id da chave do destinatário (v2).
 
 **AEAD (Authenticated Encryption with Associated Data).** Tipo de cifra que esconde o conteúdo **e** detecta adulteração. Exemplos: XChaCha20-Poly1305, AES-GCM.
 
@@ -32,15 +32,17 @@ Termos técnicos usados no projeto, em ordem alfabética, explicados de forma di
 
 **Grover (algoritmo).** Algoritmo quântico que acelera busca por força bruta de forma quadrática. Reduz uma chave de 256 bits a cerca de 128 bits de segurança efetiva, o que ainda é seguro.
 
+**HPKE (Hybrid Public Key Encryption).** Padrão (RFC 9180) para cifrar para uma chave pública, combinando um KEM, uma derivação de chaves e uma AEAD. É a base do modo destinatário.
+
 **HKDF.** Função (RFC 5869) que, a partir de um segredo, produz chaves novas e independentes para finalidades distintas.
 
 **Híbrido (criptografia).** Combinar um algoritmo clássico e um pós-quântico, de modo que a chave final continue segura se **apenas um** deles for quebrado.
 
 **KEM (Key Encapsulation Mechanism).** Mecanismo em que alguém, com a chave pública do destinatário, gera um segredo compartilhado e o "encapsula" em um texto que só o dono da chave privada abre.
 
-**ML-DSA (FIPS 204).** Assinatura digital pós-quântica, baseada em reticulados. Antigo nome: CRYSTALS-Dilithium.
+**ML-DSA (FIPS 204).** Assinatura digital pós-quântica, baseada em reticulados. Antigo nome: CRYSTALS-Dilithium. O burnbox não a usa.
 
-**ML-KEM (FIPS 203).** KEM pós-quântico, baseado em reticulados, padronizado pelo NIST em 2024. Antigo nome: CRYSTALS-Kyber. Usaremos ML-KEM-768.
+**ML-KEM (FIPS 203).** KEM pós-quântico, baseado em reticulados, padronizado pelo NIST em 2024. Antigo nome: CRYSTALS-Kyber. O modo destinatário usa o ML-KEM-768, junto com o X25519.
 
 **Nonce.** Valor usado uma única vez por chave em uma cifra. Repetir um nonce com a mesma chave pode destruir a segurança de algumas cifras. XChaCha20 usa nonce de 24 bytes, grande o bastante para ser aleatório.
 

@@ -12,6 +12,8 @@ Formato: Contexto → Decisão → Consequências.
 **Decisão.** Toda a cifragem e decifragem acontecem na CLI. O servidor guarda um blob opaco.
 **Consequências.** (+) Vazamento de banco não expõe segredos. (−) Não há "recuperar senha": perdeu o link, perdeu o segredo. (−) A interface web futura exige confiar no JavaScript entregue pelo servidor ([THREAT_MODEL T10](THREAT_MODEL.md)), por isso a CLI é a referência.
 
+*Nota (2026-12-23):* a interface web já existe, para ler e para criar ([ADR-016](#adr-016-página-de-leitura-em-webassembly-a-partir-do-mesmo-código-go)); a cifragem continua no cliente, na CLI ou no navegador.
+
 ## ADR-002: Chave no fragmento da URL
 
 **Contexto.** O destinatário precisa receber a chave sem que o servidor a veja.
@@ -40,7 +42,11 @@ Formato: Contexto → Decisão → Consequências.
 
 **Contexto.** O `id` é gerado pelo servidor *depois* de a cifragem terminar, então não pode ser autenticado junto do texto cifrado.
 **Decisão.** O AAD é só `"burnbox/v1"` + flags.
-**Consequências.** Um servidor malicioso poderia entregar o payload de *outro* segredo para um `id` diferente. O destinatário não conseguiria decifrar (chave diferente) e o ataque não revela nada, apenas causa falha. Alternativa para a `v2`: o cliente gera o `id` e o inclui no AAD.
+**Consequências.** Um servidor malicioso pode entregar o payload de *outro* segredo para um `id`.
+- **Modo link (v1):** a decifragem falha, porque cada segredo tem sua própria chave. Causa só falha.
+- **Modo destinatário (v2):** dois segredos para a mesma chave pública abrem com a mesma chave privada. Trocados, **os dois abrem normalmente**, e o destinatário pode tomar um pelo outro.
+
+**Reavaliação para a `1.0.0`.** O `id` continua fora. No modo destinatário não há assinatura do remetente (T28), então o servidor já pode criar um segredo falso com a chave pública; o `id` no AAD impediria a troca de segredos verdadeiros, mas não a falsificação. Incluí-lo exige o cliente gerar o `id` (API, CLI, página e vetores). Como o payload tem byte de versão, uma versão nova pode incluir o `id` depois sem quebrar os segredos existentes.
 
 ## ADR-007: SQLite em Go puro (`modernc.org/sqlite`)
 
@@ -76,6 +82,8 @@ Formato: Contexto → Decisão → Consequências.
 **Decisão.** Webhooks e logs usam `ref = HMAC-SHA256(BURNBOX_WEBHOOK_SECRET, id)` truncado a 16 bytes. Não é reversível para o `id`.
 **Consequências.** Rotacionar o `BURNBOX_WEBHOOK_SECRET` muda os `ref` de segredos futuros; os já emitidos deixam de casar. Aceitável, pois segredos são efêmeros (TTL máximo de 7 dias).
 
+*Nota (2026-12-23):* os logs do servidor não usam o `ref`: registram só método, rota, status e duração, sem `id` nem `ref`. O `ref` aparece na resposta de criação e nos webhooks. Os 7 dias são o máximo padrão; o operador pode elevar `BURNBOX_MAX_TTL` até 30 dias.
+
 ## ADR-013: Vetores de teste como contrato entre linguagens
 
 **Contexto.** Como a cifragem é zero-knowledge, cada projeto que **cria** segredos implementa o formato v1 na sua linguagem (PHP, TypeScript...). Um erro sutil produz payloads que a CLI não consegue abrir, ou, pior, enfraquece a cifragem sem sinal visível.
@@ -101,6 +109,8 @@ Formato: Contexto → Decisão → Consequências.
 **Decisão:** compilar `internal/link` e `internal/seal` para WebAssembly (`cmd/burnbox-wasm`). O JavaScript só cuida da tela. Os arquivos são embutidos no `burnboxd`, que não importa a criptografia (ela está no `.wasm`, um arquivo que o servidor apenas entrega). O `.wasm` é gerado por `go run ./tools/buildweb` e não é versionado.
 
 **Consequências:** nenhuma criptografia reescrita e nenhuma dependência JavaScript; download de cerca de 3,4 MB (menos com gzip); a CSP precisa de `'wasm-unsafe-eval'`; o destinatário passa a confiar no código que o servidor entrega (T25). Só a **leitura** está na web; criar continua pela CLI ou API.
+
+*Nota (2026-12-23):* a criação também passou a existir na web (`GET /`), no mesmo WebAssembly (ainda não saiu numa release). O `.wasm` tem hoje cerca de 4,1 MB, ou 1,2 MB com gzip. O modo destinatário segue só na CLI.
 
 ## ADR-017: modo destinatário com HPKE híbrido da biblioteca padrão
 
