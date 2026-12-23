@@ -102,3 +102,18 @@ func TestTokenOnlySentOnCreate(t *testing.T) {
 		}
 	}
 }
+
+func TestUntrustedCertificateIsExplained(t *testing.T) {
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	defer srv.Close()
+	u, _ := url.Parse(srv.URL)
+	c, err := New(u, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("S", 22)
+	_, err = c.Meta(context.Background(), id)
+	if err == nil || !strings.Contains(err.Error(), "certificado") || strings.Contains(err.Error(), id) {
+		t.Fatalf("got %v", err)
+	}
+}

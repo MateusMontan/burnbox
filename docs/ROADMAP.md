@@ -44,21 +44,23 @@ Lista de tudo o que queremos fazer, em ordem. Legenda: `[x]` feito e testado · 
 **Qualidade e publicação**
 - [x] Teste ponta a ponta: criar → ler → segunda leitura falha; servidor nunca recebe texto claro, senha nem chave
 - [x] Teste de concorrência: só as leituras permitidas vencem
-- [ ] Teste com `-race` (precisa de gcc no Windows; fica para o CI em Linux)
+- [x] Teste com `-race` (roda no CI em Linux; no Windows precisaria de gcc)
 - [x] Regra de arquitetura verificada por teste: o servidor não depende de `internal/seal` ([ADR-015](DECISIONS.md#adr-015-pacote-format-separado-sem-criptografia))
-- [~] CI (GitHub Actions): build, vet, test -race, govulncheck, consistência do `go.mod` (escrito, nunca executado)
+- [x] CI (GitHub Actions): build, vet, test -race, govulncheck, consistência do `go.mod`
 - [x] CI: gosec, govulncheck, cobertura mínima (60%), fuzzing curto, build e teste de fumaça do Docker, actions fixadas por SHA, Dependabot
-- [ ] CI: golangci-lint e CodeQL (CodeQL exige repositório público)
-- [x] `openapi.yaml` (só o implementado; ainda sem validação automática no CI)
+- [x] CI: golangci-lint, CodeQL, validação do `openapi.yaml` e teste ponta a ponta com TLS
+- [x] `openapi.yaml` (só o implementado; validado no CI)
 - [x] `Dockerfile` mínimo (imagem de 22 MB, usuário sem privilégios, testada localmente com `/healthz`)
 - [x] `LICENSE` (Apache-2.0), `git init` e primeiro commit local
 - [x] Repositório público no GitHub com proteções: Dependabot, secret scanning, push protection, relato privado de vulnerabilidade, CodeQL e `main` protegida (CI verde obrigatório) ([DEVELOPMENT](DEVELOPMENT.md#publicando-no-github))
 - [x] Primeira execução do CI e correção do que falhou
 - [x] Revisão de segurança do código e correções: 6 achados corrigidos, `govulncheck` e `gosec` limpos ([SECURITY_REVIEW](SECURITY_REVIEW.md)). **Foi feita pelo próprio autor do código**; a revisão independente segue na Fase 4
 - [x] Cobertura de `internal/seal` em 91%
-- [~] Fuzzing no CI: 30 s e 20 s por execução (curto); contínuo/longo ainda por fazer
-- [ ] Teste manual do prompt de senha e do TLS em máquina real
-- [~] Release `v0.1.0`: workflow com binários e `SHA256SUMS` escrito; SBOM e assinatura ainda por fazer; a tag só deve sair depois do CI verde
+- [x] Fuzzing no CI: curto em cada PR e 10 minutos por alvo toda semana (`fuzz.yml`)
+- [x] TLS testado com certificado autoassinado (TLS 1.2 recusado; certificado desconhecido recusado pela CLI; criar e ler no CI)
+- [ ] Teste manual do prompt de senha num terminal real
+- [ ] TLS com certificado público, num servidor de verdade
+- [x] Release com binários e `SHA256SUMS` (`v0.1.0`); a partir da `v0.1.1`, também SBOM (SPDX) e atestado de procedência
 
 ## Fase 1.5: Integrações
 

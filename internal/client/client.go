@@ -5,6 +5,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -171,6 +172,10 @@ func (c *Client) do(ctx context.Context, method, path string, body []byte, wantS
 	resp, err := c.http.Do(req)
 	if err != nil {
 		// Não repassa err: o *url.Error contém a URL completa da requisição.
+		var certErr *tls.CertificateVerificationError
+		if errors.As(err, &certErr) {
+			return fmt.Errorf("o certificado de %s não é confiável; a conexão foi recusada", c.server.Host)
+		}
 		return fmt.Errorf("falha de rede ao falar com %s", c.server.Host)
 	}
 	defer resp.Body.Close()

@@ -1,0 +1,28 @@
+name: Fuzzing longo
+
+# Toda segunda-feira, e sob demanda. O CI de cada PR roda só um fuzzing curto.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { pkg: ./internal/seal, fuzz: FuzzOpen }
+          - { pkg: ./internal/format, fuzz: FuzzParse }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26"
+          check-latest: true
+      - name: Fuzzing por 10 minutos
+        run: go test ${{ matrix.pkg }} -run '^$' -fuzz ${{ matrix.fuzz }} -fuzztime 10m
