@@ -274,7 +274,10 @@ func TestWrongKeyInLink(t *testing.T) {
 	e := newEnv(t)
 	c := e.create(opts{stdin: "dados"})
 	lnk := strings.TrimSpace(c.out)
-	bad := lnk[:len(lnk)-1] + map[bool]string{true: "B", false: "A"}[lnk[len(lnk)-1] == 'A']
+	// Troca o primeiro caractere da chave: no último, parte dos bits é ignorada
+	// pelo base64 e a "chave errada" podia ser igual à certa.
+	i := strings.IndexByte(lnk, '#') + 1
+	bad := lnk[:i] + map[bool]string{true: "B", false: "A"}[lnk[i] == 'A'] + lnk[i+1:]
 	r := e.run(opts{}, "read", bad)
 	if r.code == 0 || !strings.Contains(r.errOut, "decifrar") {
 		t.Fatalf("%d %s", r.code, r.errOut)
