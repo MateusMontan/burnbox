@@ -117,6 +117,10 @@ components:
       required: [password_required, views_remaining, expires_at]
       properties:
         password_required: { type: boolean }
+        recipient_key_id:
+          type: string
+          pattern: "^[0-9a-f]{32}$"
+          description: Presente só em segredos cifrados para uma chave pública (formato v2).
         views_remaining: { type: integer }
         expires_at: { type: string, format: date-time }
     ConsumeResponse:

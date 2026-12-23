@@ -72,6 +72,8 @@ O cliente monta o link: `https://<host>/s/<id>#<K>`. A chave `K` **nunca** é en
 }
 ```
 
+Em segredos cifrados para uma chave pública (formato v2), a resposta traz também `recipient_key_id` (32 hexadecimais) e o link não tem `#`.
+
 `404` com a mesma resposta de sempre se o segredo não existe, expirou ou já foi consumido. Como o `id` tem 128 bits aleatórios, esta rota não permite descobrir ids por tentativa.
 
 ---

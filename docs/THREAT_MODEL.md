@@ -57,6 +57,9 @@ Um modelo de ameaças responde: **o que estamos protegendo, de quem, e o que ace
 | T24 | Servidor desonesto envia texto de erro com escapes ou finge "sem senha" | servidor | Texto de erro limpo e limitado; a CLI pede a senha mesmo depois de consumir, se for preciso | Um servidor desonesto sempre consegue **destruir** o segredo (nunca lê-lo) |
 | T25 | **Servidor comprometido ou malicioso entrega uma página alterada** que rouba a chave ou o segredo aberto no navegador | servidor, A1 | CSP estrita, nenhum recurso externo, página versionada no repositório; quem não quer essa confiança usa a CLI ou `BURNBOX_WEB=false` | **Não há defesa no navegador contra o próprio servidor:** na web, o "zero-knowledge" vale enquanto o código servido for o publicado |
 | T26 | Segredo aberto na web fica na memória, na área de transferência ou é lido por extensão do navegador | A3 | Chave retirada da barra de endereço após abrir; nada é gravado em armazenamento do navegador | Extensões e malware no aparelho do destinatário |
+| T27 | **Chave pública trocada no caminho**: o remetente cifra para o atacante | canal de envio da chave | Código de conferência mostrado no `keygen` e no `send` | Se ninguém conferir o código, o ataque passa |
+| T28 | Remetente forjado no modo destinatário | A1 | Nenhuma: o modo não assina | Confirmar por outro canal quem enviou |
+| T29 | Identidade (chave privada) roubada | arquivo no disco | Cifrada com senha (Argon2id); `*.key` no `.gitignore` | Senha fraca ou malware no aparelho; **não há sigilo futuro**: a identidade abre tudo o que foi enviado a ela e ainda estiver guardado |
 | T21 | `correlation_id` carrega dado sensível por engano | integrador | Documentado como texto claro visível ao servidor; validação de caracteres e tamanho (64) limita o abuso | Disciplina de quem integra |
 
 ## 4. Suposições de confiança

@@ -68,9 +68,37 @@ func Build(server *url.URL, id string, key []byte) (string, error) {
 	return u.String(), nil
 }
 
-// Parse interpreta um link. Rejeita http fora de localhost, credenciais na
-// URL, query strings e ids ou chaves malformados.
+// BuildRecipient monta o link de um segredo cifrado para uma chave pública: não
+// há chave no link.
+func BuildRecipient(server *url.URL, id string) (string, error) {
+	if !ValidID(id) {
+		return "", ErrInvalid
+	}
+	if err := checkServer(server); err != nil {
+		return "", err
+	}
+	u := *server
+	u.Path = strings.TrimSuffix(u.Path, "/") + "/s/" + id
+	u.RawPath, u.RawQuery, u.Fragment = "", "", ""
+	return u.String(), nil
+}
+
+// Parse interpreta um link com chave. Rejeita http fora de localhost,
+// credenciais na URL, query strings e ids ou chaves malformados.
 func Parse(raw string) (Link, error) {
+	l, err := ParseAny(raw)
+	if err != nil {
+		return Link{}, err
+	}
+	if l.Key == nil {
+		return Link{}, ErrInvalid
+	}
+	return l, nil
+}
+
+// ParseAny é como Parse, mas aceita o link sem chave (modo destinatário); nesse
+// caso Key é nil.
+func ParseAny(raw string) (Link, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return Link{}, ErrInvalid
@@ -82,9 +110,12 @@ func Parse(raw string) (Link, error) {
 		return Link{}, ErrInvalid
 	}
 
-	key, err := b64.DecodeString(u.Fragment)
-	if err != nil || len(key) != keyBytes {
-		return Link{}, ErrInvalid
+	var key []byte
+	if u.Fragment != "" {
+		key, err = b64.DecodeString(u.Fragment)
+		if err != nil || len(key) != keyBytes {
+			return Link{}, ErrInvalid
+		}
 	}
 
 	idx := strings.LastIndex(u.Path, "/s/")

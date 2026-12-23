@@ -58,6 +58,20 @@ async function start() {
       "Atualize o navegador ou recarregue a página. O segredo continua guardado.", true);
   }
 
+  // Sem # no endereço pode ser um segredo cifrado para uma chave pública: a
+  // página não tem a chave privada e não pode gastar a leitura.
+  if (!location.hash) {
+    try {
+      const last = location.pathname.split("/").pop();
+      if (/^[A-Za-z0-9_-]{22}$/.test(last) && (await api("GET", last)).recipient_key_id) {
+        return stop("Este segredo só abre no programa burnbox",
+          "Ele foi cifrado para uma chave pública. Use “burnbox read --identity” no computador que tem a sua identidade. Nada foi aberto agora.");
+      }
+    } catch (error) {
+      return failure(error);
+    }
+  }
+
   const link = burnboxParse(href);
   if (link.error) {
     return stop("Link incompleto ou inválido",
@@ -67,6 +81,10 @@ async function start() {
 
   try {
     const meta = await api("GET", id);
+    if (meta.recipient_key_id) {
+      return stop("Este segredo só abre no programa burnbox",
+        "Ele foi cifrado para uma chave pública. Nada foi aberto agora.");
+    }
     needsPassword = meta.password_required;
     const when = new Date(meta.expires_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
     const left = meta.views_remaining === 1 ? "Resta 1 leitura." : `Restam ${meta.views_remaining} leituras.`;

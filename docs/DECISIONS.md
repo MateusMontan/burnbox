@@ -101,3 +101,18 @@ Formato: Contexto → Decisão → Consequências.
 **Decisão:** compilar `internal/link` e `internal/seal` para WebAssembly (`cmd/burnbox-wasm`). O JavaScript só cuida da tela. Os arquivos são embutidos no `burnboxd`, que não importa a criptografia (ela está no `.wasm`, um arquivo que o servidor apenas entrega). O `.wasm` é gerado por `go run ./tools/buildweb` e não é versionado.
 
 **Consequências:** nenhuma criptografia reescrita e nenhuma dependência JavaScript; download de cerca de 3,4 MB (menos com gzip); a CSP precisa de `'wasm-unsafe-eval'`; o destinatário passa a confiar no código que o servidor entrega (T25). Só a **leitura** está na web; criar continua pela CLI ou API.
+
+## ADR-017: modo destinatário com HPKE híbrido da biblioteca padrão
+
+**Contexto.** O desenho planejado combinava X25519 e ML-KEM-768 à mão com HKDF. O Go 1.26 passou a oferecer `crypto/hpke` com o KEM híbrido ML-KEM-768 + X25519.
+
+**Decisão.** Usar o HPKE da biblioteca padrão e descartar o combinador manual. O payload ganha a versão 2, com o id da chave do destinatário. A v1 não muda.
+
+**Consequências.**
+- Nenhum combinador próprio para errar.
+- O link não tem chave: quem tiver o id pode gastar a leitura, mas não decifrar.
+- O servidor vê o id da chave do destinatário (metadado).
+- A página web não abre segredos v2, porque não guarda chaves privadas.
+- **Sem assinatura do remetente:** ML-DSA não está disponível na biblioteca padrão da versão do Go que usamos; reavaliar quando estiver.
+- O `id` continua fora do AAD (ADR-006): colocá-lo exige o cliente gerar o id, uma mudança de API que fica para depois.
+- **O desenho e o código não passaram por revisão externa.**

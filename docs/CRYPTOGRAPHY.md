@@ -118,29 +118,43 @@ Um adversário pode gravar hoje tráfego cifrado com troca de chaves clássica e
 
 1. **MVP:** a chave do segredo **não é trocada por nenhum algoritmo de chave pública**: ela viaja no link, por um canal que você escolhe. Logo, a cifragem do segredo em si não depende de algo que Shor quebre.
 2. **Transporte (TLS):** o servidor Go 1.24+ negocia por padrão a troca híbrida **X25519MLKEM768** com clientes que a suportem, protegendo a conexão contra "colete agora, decifre depois". Isso vem da biblioteca padrão; não escrevemos nada. A documentação de deploy exige Go ≥ 1.24 e TLS 1.3.
-3. **Fase 2, modo destinatário:** quando houver chave pública do destinatário (em vez de link com chave), a troca de chave **será** híbrida: X25519 **e** ML-KEM-768, combinadas com HKDF. Ficam seguras se *pelo menos um* dos dois resistir. Esquema abaixo.
+3. **Modo destinatário:** quando o segredo é cifrado para uma chave pública (em vez de levar a chave no link), a troca de chave é híbrida: X25519 **e** ML-KEM-768. Fica segura se *pelo menos um* dos dois resistir. Esquema abaixo.
 
 ### Primitivas pós-quânticas relevantes
 
-- **ML-KEM (FIPS 203, antigo CRYSTALS-Kyber):** mecanismo de encapsulamento de chave. Um lado gera um par de chaves; o outro "encapsula" um segredo compartilhado usando a chave pública. Pacote: `crypto/mlkem` (Go ≥ 1.24). Usaremos ML-KEM-768 (nível de segurança comparável a AES-192).
-- **ML-DSA (FIPS 204, antigo CRYSTALS-Dilithium):** assinatura digital pós-quântica. **Não está no MVP** nem previsto na biblioteca padrão do Go 1.24; a necessidade de assinaturas será reavaliada na fase 2 (ver [ROADMAP](ROADMAP.md)).
+- **ML-KEM (FIPS 203, antigo CRYSTALS-Kyber):** mecanismo de encapsulamento de chave. Usamos o ML-KEM-768, **sempre junto** com X25519.
+- **ML-DSA (FIPS 204, antigo CRYSTALS-Dilithium):** assinatura digital pós-quântica. **Não usada**: ver [ADR-017](DECISIONS.md#adr-017-modo-destinatário-com-hpke-híbrido-da-biblioteca-padrão).
 
-### Esquema híbrido planejado (fase 2)
+### Modo destinatário (formato v2)
 
 ```
-Destinatário publica:  pk_x (X25519) + pk_k (ML-KEM-768)
-Remetente:
-  (eph_sk, eph_pk)  = X25519 efêmero
-  ss_x              = X25519(eph_sk, pk_x)
-  (ct_k, ss_k)      = ML-KEM-768.Encapsulate(pk_k)
-  K                 = HKDF-SHA256(
-                          IKM  = ss_x ‖ ss_k,
-                          salt = vazio,
-                          info = "burnbox v2 hybrid" ‖ eph_pk ‖ ct_k ‖ pk_x ‖ pk_k )
-  payload           = eph_pk ‖ ct_k ‖ XChaCha20-Poly1305(K, ...)
+Destinatário:  burnbox keygen          -> identidade (privada) + chave pública
+Remetente:     burnbox send --to CHAVE -> link SEM chave
 ```
 
-Por que incluir `eph_pk`, `ct_k` e as chaves públicas no `info`? Para **amarrar** a chave final a toda a troca e evitar ataques em que partes do protocolo são trocadas. Este desenho segue a mesma ideia de combinadores híbridos como o X-Wing (rascunho do IETF); antes de implementar, o desenho será revisado contra a especificação vigente. Se uma construção padronizada estiver disponível na biblioteca padrão, ela **substitui** esta composição manual.
+A troca de chaves é o **HPKE** (RFC 9180) do pacote `crypto/hpke` do Go, sem composição nossa:
+
+| Peça | Escolha |
+|---|---|
+| KEM | `MLKEM768X25519` (X-Wing): híbrido pós-quântico |
+| KDF | HKDF-SHA256 |
+| AEAD | ChaCha20-Poly1305 |
+| `info` | `burnbox v2 recipient` |
+| AAD | cabeçalho: versão, flags e id da chave |
+
+```
+[0]        versão 0x02
+[1]        flags 0x00
+[2..18)    id da chave = SHA-256("burnbox key id v1" ‖ chave pública)[:16]
+[18..1138) chave encapsulada (1120 bytes)
+[1138..]   texto cifrado + tag, com o mesmo padding de 256 bytes da v1
+```
+
+A **identidade** é guardada em arquivo, cifrada com Argon2id (mesmos parâmetros da v1) e XChaCha20-Poly1305; a senha tem pelo menos 8 caracteres. O vetor `testdata/vectors_v2.json` congela o formato.
+
+**O id da chave é visível ao servidor.** Ele permite à CLI recusar a identidade errada **antes** de gastar a leitura, ao custo de o servidor saber quais segredos vão para o mesmo destinatário.
+
+**O que o modo não faz:** não autentica o remetente (quem tem a chave pública consegue cifrar para você) e não protege contra a troca da chave pública no caminho. Confira o **código de conferência** por outro canal.
 
 ---
 

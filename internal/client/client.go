@@ -124,6 +124,8 @@ type Meta struct {
 	PasswordRequired bool      `json:"password_required"`
 	ViewsRemaining   int       `json:"views_remaining"`
 	ExpiresAt        time.Time `json:"expires_at"`
+	// RecipientKeyID (hex) é preenchido se o segredo foi cifrado para uma chave pública.
+	RecipientKeyID string `json:"recipient_key_id"`
 }
 
 // Meta consulta um segredo SEM gastar uma leitura.

@@ -85,11 +85,11 @@ Só começa com a Fase 1 concluída.
 `barbearia-navalha-de-ouro`, `agenda-laravel-vue`, `dashboard-vendas-python` ([INTEGRATIONS §8](INTEGRATIONS.md#8-projetos-sem-encaixe-natural)).
 
 ## Fase 2: Pós-quântico híbrido e identidades
-- [ ] Par de chaves do destinatário (X25519 + ML-KEM-768) e comando `burnbox keygen`
-- [ ] `burnbox send --to <chave pública>`: envelopamento híbrido (ver [CRYPTOGRAPHY §6](CRYPTOGRAPHY.md#6-onde-entra-a-criptografia-pós-quântica))
-- [ ] Avaliar assinaturas (ML-DSA) para autenticar o remetente
-- [ ] Payload `v2` com `id` no AAD ([ADR-006](DECISIONS.md#adr-006-id-fora-do-aad))
-- [ ] Revisão externa do desenho criptográfico
+- [x] Par de chaves do destinatário (ML-KEM-768 + X25519) e comando `burnbox keygen`
+- [x] `burnbox send --to <chave pública>`, com o HPKE híbrido da biblioteca padrão ([ADR-017](DECISIONS.md#adr-017-modo-destinatário-com-hpke-híbrido-da-biblioteca-padrão))
+- [x] Assinaturas (ML-DSA): avaliadas e adiadas (ADR-017)
+- [ ] `id` no AAD (exige o cliente gerar o id; adiado)
+- [ ] Revisão externa do desenho criptográfico (depende de outra pessoa)
 - [ ] Caso de uso `landing-contabilidade`: clientes enviam documentos à chave pública do escritório (exige payloads maiores; ver [INTEGRATIONS §6](INTEGRATIONS.md#6-landing-contabilidade-futuro))
 
 ## Fase 3: Conforto de uso
