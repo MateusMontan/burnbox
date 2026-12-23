@@ -43,6 +43,12 @@ function failure(error) {
 }
 
 async function start() {
+  // Recarregar depois de abrir: o link já não tem a chave, e não é um link errado.
+  if (history.state?.aberto && !location.hash) {
+    return stop("Você já abriu este segredo",
+      "Por segurança, ele não aparece de novo depois de recarregar. Se precisar, peça um novo link a quem enviou.");
+  }
+
   try {
     const go = new Go();
     const wasm = await WebAssembly.instantiateStreaming(fetch("../web/burnbox.wasm"), go.importObject);
@@ -55,7 +61,7 @@ async function start() {
   const link = burnboxParse(href);
   if (link.error) {
     return stop("Link incompleto ou inválido",
-      "Copie o link inteiro, incluindo tudo depois do sinal #. O segredo continua guardado.");
+      "Copie o link inteiro, incluindo tudo depois do sinal #. Nada foi aberto agora.");
   }
   id = link.id;
 
@@ -127,7 +133,8 @@ function reveal(data) {
   bytes = data;
   unsaved = true;
   payload = null;
-  history.replaceState(null, "", location.pathname); // tira a chave do histórico
+  // Tira a chave do histórico e lembra, nesta aba, que o segredo já foi aberto.
+  history.replaceState({ aberto: true }, "", location.pathname);
   $("password").value = "";
 
   let text = null;
