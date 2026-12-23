@@ -29,6 +29,7 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 	TLSCert        string
 	TLSKey         string
+	Web            bool // página de leitura em /s/{id}
 }
 
 // MinTTL é o menor TTL aceito por segredo.
@@ -46,9 +47,15 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		MaxTotalBytes: 1 << 30,
 		TLSCert:       getenv("BURNBOX_TLS_CERT"),
 		TLSKey:        getenv("BURNBOX_TLS_KEY"),
+		Web:           true,
 	}
 
 	var err error
+	if v := getenv("BURNBOX_WEB"); v != "" {
+		if c.Web, err = strconv.ParseBool(v); err != nil {
+			return Config{}, fmt.Errorf("config: BURNBOX_WEB deve ser true ou false")
+		}
+	}
 	if c.MaxPayload, err = integer(getenv, "BURNBOX_MAX_PAYLOAD", c.MaxPayload); err != nil {
 		return Config{}, err
 	}

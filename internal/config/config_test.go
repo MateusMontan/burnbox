@@ -62,3 +62,25 @@ func TestErrorsDoNotLeakToken(t *testing.T) {
 		t.Fatalf("erro ausente ou vazando o token: %v", err)
 	}
 }
+
+func TestWebToggle(t *testing.T) {
+	for value, want := range map[string]bool{"": true, "true": true, "false": false, "0": false} {
+		c, err := FromEnv(func(k string) string {
+			if k == "BURNBOX_WEB" {
+				return value
+			}
+			return ""
+		})
+		if err != nil || c.Web != want {
+			t.Errorf("BURNBOX_WEB=%q: web=%v err=%v", value, c.Web, err)
+		}
+	}
+	if _, err := FromEnv(func(k string) string {
+		if k == "BURNBOX_WEB" {
+			return "talvez"
+		}
+		return ""
+	}); err == nil {
+		t.Error("valor inválido deveria falhar")
+	}
+}

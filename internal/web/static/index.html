@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<title>Segredo de uso único · burnbox</title>
+<link rel="stylesheet" href="../web/app.css">
+</head>
+<body>
+<header><p class="brand">burnbox</p></header>
+<main>
+  <h1 id="title" tabindex="-1">Preparando…</h1>
+  <p id="lead"></p>
+  <noscript><p class="problem">Esta página precisa de JavaScript para abrir o segredo no seu aparelho.</p></noscript>
+
+  <section id="sealed" class="slip" hidden>
+    <p id="expiry" class="note"></p>
+    <form id="form" novalidate>
+      <div id="password-field" hidden>
+        <label for="password">Senha</label>
+        <p id="password-help" class="note">Quem enviou o link passa a senha por outro canal.</p>
+        <div class="row">
+          <input id="password" type="password" autocomplete="off" spellcheck="false" aria-describedby="password-help password-error">
+          <button type="button" id="toggle" class="quiet" aria-pressed="false">Mostrar</button>
+        </div>
+        <p id="password-error" class="problem" role="alert" hidden></p>
+      </div>
+      <button id="open" type="submit">Abrir segredo</button>
+    </form>
+  </section>
+
+  <section id="opened" class="slip torn" hidden>
+    <label for="secret" class="visually-hidden">Segredo</label>
+    <textarea id="secret" readonly spellcheck="false" rows="4"></textarea>
+    <p id="warning" class="problem" hidden></p>
+    <div class="row">
+      <button type="button" id="copy">Copiar</button>
+      <button type="button" id="download" class="quiet">Baixar como arquivo</button>
+    </div>
+  </section>
+
+  <p id="status" class="note" role="status" aria-live="polite"></p>
+  <button type="button" id="retry" hidden>Tentar de novo</button>
+</main>
+<footer>
+  <p>O segredo é decifrado no seu aparelho. O servidor não tem a chave.</p>
+</footer>
+<script src="../web/wasm_exec.js" defer></script>
+<script src="../web/app.js" defer></script>
+</body>
+</html>

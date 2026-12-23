@@ -17,6 +17,7 @@ import (
 	"github.com/MateusMontan/burnbox/internal/api"
 	"github.com/MateusMontan/burnbox/internal/config"
 	"github.com/MateusMontan/burnbox/internal/store"
+	"github.com/MateusMontan/burnbox/internal/web"
 )
 
 func main() {
@@ -44,13 +45,21 @@ func run() error {
 
 	go reapExpired(ctx, st, log)
 
+	var site *web.Site
+	if cfg.Web {
+		var ok bool
+		if site, ok = web.Embedded(); !ok {
+			log.Warn("página web desativada: este binário foi compilado sem 'go run ./tools/buildweb'")
+		}
+	}
+
 	srv := &http.Server{
 		Addr:    cfg.Addr,
-		Handler: api.New(api.Options{Store: st, Config: cfg, Logger: log}),
+		Handler: api.New(api.Options{Store: st, Config: cfg, Logger: log, Web: site}),
 		// Timeouts contra conexões lentas (Slowloris) e clientes pendurados.
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      10 * time.Second,
+		WriteTimeout:      30 * time.Second, // o WebAssembly em rede lenta
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),

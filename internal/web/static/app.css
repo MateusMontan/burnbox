@@ -1,0 +1,103 @@
+/* Sem fontes nem recursos externos: a CSP só permite arquivos deste servidor. */
+:root {
+  --page: #e8ebf2;
+  --slip: #ffffff;
+  --ink: #17213b;
+  --soft: #4b5670;
+  --line: #7b849c;
+  --action: #233f9e;
+  --action-ink: #ffffff;
+  --danger: #a1330a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #121725;
+    --slip: #1d2437;
+    --ink: #eef0f7;
+    --soft: #b4bbd0;
+    --line: #7781a0;
+    --action: #a9bcff;
+    --action-ink: #101a3d;
+    --danger: #ffab85;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--ink);
+  font: 1.0625rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+header, main, footer { width: 100%; max-width: 36rem; margin: 0 auto; padding: 0 1.25rem; }
+header { padding-top: 1.5rem; }
+.brand { margin: 0; font-weight: 700; font-size: 1.125rem; }
+main { flex: 1; padding-top: 3rem; padding-bottom: 2rem; }
+h1 { margin: 0 0 .75rem; font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.15; letter-spacing: -.02em; }
+h1:focus { outline: none; }
+#lead { margin: 0 0 2rem; color: var(--soft); max-width: 32rem; }
+footer { padding-bottom: 1.5rem; font-size: .9375rem; color: var(--soft); }
+
+/* O "canhoto": fechado, tem a linha de destaque em cima; aberto, fica rasgado. */
+.slip {
+  position: relative;
+  background: var(--slip);
+  padding: 1.5rem;
+  border-radius: 0 0 1rem 1rem;
+  border-top: 3px dashed var(--line);
+}
+.slip.torn {
+  border-top: 0;
+  padding-top: 2rem;
+  -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 18px 51% repeat-x,
+                linear-gradient(#000 0 0) bottom / 100% calc(100% - 9px) no-repeat;
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 18px 51% repeat-x,
+        linear-gradient(#000 0 0) bottom / 100% calc(100% - 9px) no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .slip.torn { animation: unfold .28s ease-out; }
+  @keyframes unfold { from { transform: translateY(-.5rem); opacity: 0; } }
+}
+
+label { display: block; font-weight: 600; }
+.note { margin: .25rem 0 .75rem; color: var(--soft); font-size: .9375rem; }
+.problem { margin: .75rem 0; color: var(--danger); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: .75rem; }
+
+input, textarea {
+  width: 100%;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  padding: .75rem;
+  font: inherit;
+}
+.row input { flex: 1 1 12rem; width: auto; }
+textarea {
+  margin-bottom: 1rem;
+  resize: vertical;
+  min-height: 7rem;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+button {
+  min-height: 3rem;
+  padding: .625rem 1.25rem;
+  border: 2px solid var(--action);
+  border-radius: .5rem;
+  background: var(--action);
+  color: var(--action-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.quiet { background: transparent; color: var(--action); }
+button:disabled { opacity: .6; cursor: progress; }
+#open { width: 100%; }
+#password-field { margin-bottom: 1.25rem; }
+:focus-visible { outline: 3px solid var(--action); outline-offset: 3px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

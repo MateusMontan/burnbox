@@ -40,6 +40,7 @@ go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 ### Rodando localmente
 
 ```powershell
+go run ./tools/buildweb                 # gera a página web (WebAssembly)
 go build -trimpath -o bin\burnboxd.exe ./cmd/burnboxd
 go build -trimpath -o bin\burnbox.exe  ./cmd/burnbox
 
