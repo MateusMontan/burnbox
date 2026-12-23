@@ -32,6 +32,7 @@ func TestLoadRequiresEveryFile(t *testing.T) {
 func TestServe(t *testing.T) {
 	s, _ := Load(fake())
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", s.Send)
 	mux.HandleFunc("GET /s/{id}", s.Page)
 	mux.HandleFunc("GET /web/{file}", s.Asset)
 
@@ -52,6 +53,10 @@ func TestServe(t *testing.T) {
 		t.Fatalf("CSP fraca: %q", csp)
 	}
 
+	if w := get("/", ""); w.Code != 200 || !strings.Contains(w.Body.String(), "enviar.html") || w.Header().Get("Content-Security-Policy") != csp {
+		t.Fatalf("envio: %d %q", w.Code, w.Body)
+	}
+
 	w = get("/web/burnbox.wasm", "gzip")
 	if w.Header().Get("Content-Type") != "application/wasm" || w.Header().Get("Content-Encoding") != "gzip" {
 		t.Fatalf("cabeçalhos: %v", w.Header())
@@ -64,7 +69,7 @@ func TestServe(t *testing.T) {
 		t.Fatalf("conteúdo: %q", b)
 	}
 
-	for _, p := range []string{"/web/index.html", "/web/nada", "/web/..%2Fweb.go"} {
+	for _, p := range []string{"/web/index.html", "/web/enviar.html", "/web/nada", "/web/..%2Fweb.go"} {
 		if w := get(p, ""); w.Code != 404 {
 			t.Errorf("%s: %d", p, w.Code)
 		}

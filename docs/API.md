@@ -97,7 +97,7 @@ O cliente decifra localmente usando `K`.
 
 **Erros:** `404` segredo inexistente, expirado **ou já consumido** (mesma resposta), `429` limite de taxa.
 
-> `GET /s/<id>` serve a página de leitura e `GET /web/<arquivo>` os seus arquivos. Abrir a página **não** consome nada; a leitura só acontece quando a pessoa clica. Desative com `BURNBOX_WEB=false`.
+> `GET /` serve a página de envio, `GET /s/<id>` a de leitura e `GET /web/<arquivo>` os seus arquivos. Abrir a página **não** consome nada; a leitura só acontece quando a pessoa clica. A página de envio usa `POST /v1/secrets`, com o mesmo token e os mesmos limites de qualquer cliente. Desative as duas com `BURNBOX_WEB=false`.
 
 ---
 

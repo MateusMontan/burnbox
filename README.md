@@ -34,7 +34,7 @@ Em outro terminal:
 .\bin\burnbox.exe read -                              # cole o link; o segredo aparece UMA vez
 ```
 
-**Quem recebe não precisa instalar nada:** basta abrir o link no navegador. A página decifra ali mesmo, com o mesmo código Go da CLI compilado para WebAssembly, e só gasta a leitura quando a pessoa clica em "Abrir segredo". Para segredos muito sensíveis, prefira a CLI: na web, você confia que o servidor entrega a página sem alterações ([THREAT_MODEL](docs/THREAT_MODEL.md)). Desative com `BURNBOX_WEB=false`.
+**Ninguém precisa instalar nada:** para enviar, abra o endereço do servidor no navegador; para receber, abra o link. As páginas cifram e decifram ali mesmo, com o mesmo código Go da CLI compilado para WebAssembly, A leitura só é gasta quando a pessoa clica em "Abrir segredo". Se o servidor exige token de criação, a página de envio o pede. Para segredos muito sensíveis, prefira a CLI: na web, você confia que o servidor entrega a página sem alterações ([THREAT_MODEL](docs/THREAT_MODEL.md)). Desative com `BURNBOX_WEB=false`.
 
 **Sem chave no link (pós-quântico):** se quem recebe criar uma identidade, o segredo é cifrado para a chave pública dele com ML-KEM-768 + X25519, e o link sozinho não abre nada.
 
@@ -83,7 +83,7 @@ A chave `K` fica depois do `#` (o *fragmento* da URL). Por definição do protoc
 
 **Logo depois do MVP (fase 1.5):** webhooks assinados, `correlation_id`, cliente Go público e a primeira integração com o `credit-messaging`. Veja [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
 
-**Fora do MVP:** contas de usuário, cofre com pastas e versionamento, interface web, modo "destinatário com chave pública" (pós-quântico híbrido). Veja [docs/ROADMAP.md](docs/ROADMAP.md).
+**Fora do escopo atual:** contas de usuário e cofre com pastas e versionamento. Veja [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## E a parte "quântica"?
 

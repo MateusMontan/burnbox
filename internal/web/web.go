@@ -1,6 +1,6 @@
-// Package web serve a página de leitura (GET /s/{id}) e os seus arquivos.
+// Package web serve as páginas de envio (GET /) e de leitura (GET /s/{id}).
 //
-// O servidor só ENTREGA os arquivos: a decifragem acontece no navegador, por um
+// O servidor só ENTREGA os arquivos: cifrar e decifrar acontece no navegador, por um
 // WebAssembly compilado de internal/seal. Este pacote não importa criptografia
 // de segredos (ver internal/archtest).
 package web
@@ -23,6 +23,8 @@ const policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-
 
 var contentTypes = map[string]string{
 	"index.html":   "text/html; charset=utf-8",
+	"enviar.html":  "text/html; charset=utf-8",
+	"enviar.js":    "text/javascript; charset=utf-8",
 	"app.css":      "text/css; charset=utf-8",
 	"app.js":       "text/javascript; charset=utf-8",
 	"wasm_exec.js": "text/javascript; charset=utf-8",
@@ -71,10 +73,15 @@ func (s *Site) Page(w http.ResponseWriter, r *http.Request) {
 	s.serve(w, r, "index.html")
 }
 
-// Asset serve GET /web/{file}. O próprio index.html não sai por aqui.
+// Send serve a página de envio.
+func (s *Site) Send(w http.ResponseWriter, r *http.Request) {
+	s.serve(w, r, "enviar.html")
+}
+
+// Asset serve GET /web/{file}. As páginas HTML não saem por aqui.
 func (s *Site) Asset(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("file")
-	if _, ok := s.assets[name]; !ok || name == "index.html" {
+	if _, ok := s.assets[name]; !ok || strings.HasSuffix(name, ".html") {
 		http.NotFound(w, r)
 		return
 	}

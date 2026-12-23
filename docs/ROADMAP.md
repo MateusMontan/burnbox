@@ -39,7 +39,7 @@ Lista de tudo o que queremos fazer, em ordem. Legenda: `[x]` feito e testado · 
 
 **Cliente**
 - [x] `internal/client`: chamadas à API (sem seguir redirecionamentos, HTTPS obrigatório fora de localhost)
-- [x] `cmd/burnbox`: `create`, `read`, `version`; senha por prompt ou variável de ambiente (o prompt interativo em terminal real ainda não foi testado à mão; os testes usam um prompt simulado)
+- [x] `cmd/burnbox`: `create`, `read`, `version`; senha por prompt ou variável de ambiente (os testes automáticos usam um prompt simulado)
 
 **Qualidade e publicação**
 - [x] Teste ponta a ponta: criar → ler → segunda leitura falha; servidor nunca recebe texto claro, senha nem chave
@@ -58,7 +58,7 @@ Lista de tudo o que queremos fazer, em ordem. Legenda: `[x]` feito e testado · 
 - [x] Cobertura de `internal/seal` em 91%
 - [x] Fuzzing no CI: curto em cada PR e 10 minutos por alvo toda semana (`fuzz.yml`)
 - [x] TLS testado com certificado autoassinado (TLS 1.2 recusado; certificado desconhecido recusado pela CLI; criar e ler no CI)
-- [ ] Teste manual do prompt de senha num terminal real
+- [x] Teste manual do prompt de senha num terminal real (Windows, `keygen`)
 - [ ] TLS com certificado público, num servidor de verdade
 - [x] Release com binários e `SHA256SUMS` (`v0.1.0`); a partir da `v0.1.1`, também SBOM (SPDX) e atestado de procedência
 
@@ -76,7 +76,7 @@ Só começa com a Fase 1 concluída.
 - [ ] `formulario-planilha-whatsapp`: **portão de decisão** (o fluxo entrega dado sensível por WhatsApp?). Se sim: cliente TypeScript passando nos vetores de teste, sem modo com senha por causa do limite de memória do Worker
 - [ ] `modelo-relatorio-qa-ux`: sem código; apenas adicionar ao modelo a orientação de entregar credenciais de teste por link de uso único ([INTEGRATIONS §7](INTEGRATIONS.md#7-fluxo-pessoal-modelo-relatorio-qa-ux))
 
-**Projetos em desenvolvimento (pendentes até concluírem)**
+**Concluído depois do plano (aguarda a infraestrutura acima)**
 - [ ] `credit-messaging`, parte 1: endpoint `POST /api/webhooks/burnbox` → outbox → `audit.q` → MongoDB (validar o `Topology.php` antes)
 - [ ] `credit-messaging`, parte 2: cliente PHP (libsodium) passando nos vetores; consumer de notificação envia link de uso único
 - [ ] `credit-messaging`: adicionar o `burnboxd` ao `docker-compose.yml`
@@ -94,7 +94,7 @@ Só começa com a Fase 1 concluída.
 
 ## Fase 3: Conforto de uso
 - [x] Página web de **leitura**, com CSP estrita e sem dependências de terceiros ([ADR-016](DECISIONS.md)); testada em Chromium, falta testar em celulares reais, Firefox e Safari
-- [ ] Página web para **criar** segredos
+- [x] Página web para **criar** segredos (`GET /`), testada em Chromium; o modo destinatário (chave pública) segue só na CLI
 - [ ] Segredos maiores via cifragem em blocos
 - [x] Guia de implantação com HTTPS ([DEPLOY](DEPLOY.md)); testado em `localhost`, falta num servidor com domínio real
 - [ ] Documentação em inglês

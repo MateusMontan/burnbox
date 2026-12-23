@@ -60,6 +60,7 @@ Um modelo de ameaças responde: **o que estamos protegendo, de quem, e o que ace
 | T27 | **Chave pública trocada no caminho**: o remetente cifra para o atacante | canal de envio da chave | Código de conferência mostrado no `keygen` e no `send` | Se ninguém conferir o código, o ataque passa |
 | T28 | Remetente forjado no modo destinatário | A1 | Nenhuma: o modo não assina | Confirmar por outro canal quem enviou |
 | T29 | Identidade (chave privada) roubada | arquivo no disco | Cifrada com senha (Argon2id); `*.key` no `.gitignore` | Senha fraca ou malware no aparelho; **não há sigilo futuro**: a identidade abre tudo o que foi enviado a ela e ainda estiver guardado |
+| T30 | Segredo digitado na página de envio fica no aparelho de quem envia (memória, corretor ortográfico, preenchimento automático, área de transferência) ou é lido por extensão | A3 | Campos sem corretor e sem preenchimento automático; apagados depois de criar o link e ao sair da página; nada vai para o armazenamento do navegador; o token também não é guardado | Extensões e malware no aparelho de quem envia; o link copiado contém a chave. Vale também o T25 |
 | T21 | `correlation_id` carrega dado sensível por engano | integrador | Documentado como texto claro visível ao servidor; validação de caracteres e tamanho (64) limita o abuso | Disciplina de quem integra |
 
 ## 4. Suposições de confiança
