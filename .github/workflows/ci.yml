@@ -15,7 +15,7 @@ jobs:
     steps:
       # Actions fixadas por SHA de commit (tags são móveis); o Dependabot as atualiza.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           # Última versão de PATCH da série 1.26: a versão exata do go.mod (1.26.0)
           # tem uma biblioteca padrão com vulnerabilidades conhecidas.
@@ -32,6 +32,21 @@ jobs:
           total=$(go tool cover -func=cover.out | awk '/^total:/ {gsub("%","",$3); print $3}')
           echo "cobertura total: ${total}%"
           awk -v t="$total" 'BEGIN { exit (t+0 >= 60) ? 0 : 1 }'
+      - name: golangci-lint
+        run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...
+      - name: openapi.yaml válido
+        run: go run github.com/getkin/kin-openapi/cmd/validate@v0.154.0 openapi.yaml
+      - name: Ponta a ponta com TLS
+        run: |
+          d=$(mktemp -d)
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
+            -subj /CN=localhost -addext "subjectAltName=IP:127.0.0.1" -keyout "$d/key.pem" -out "$d/cert.pem"
+          go build -o "$d" ./cmd/...
+          BURNBOX_ADDR=127.0.0.1:18443 BURNBOX_DB="$d/t.db" BURNBOX_TLS_CERT="$d/cert.pem" BURNBOX_TLS_KEY="$d/key.pem" "$d/burnboxd" &
+          trap 'kill $!' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 --cacert "$d/cert.pem" https://127.0.0.1:18443/healthz
+          link=$(echo "segredo-tls" | SSL_CERT_FILE="$d/cert.pem" "$d/burnbox" create --server https://127.0.0.1:18443 --trim)
+          test "$(SSL_CERT_FILE="$d/cert.pem" "$d/burnbox" read "$link")" = "segredo-tls"
       - name: go.mod e go.sum consistentes
         run: |
           go mod tidy
@@ -41,7 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.26"
           check-latest: true
@@ -54,7 +69,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.26"
           check-latest: true
@@ -78,6 +93,3 @@ jobs:
           done
           docker logs bb
           exit 1
-
-  # Ainda por fazer (docs/ROADMAP.md): CodeQL (precisa de repositório público ou
-  # GitHub Advanced Security) e golangci-lint.

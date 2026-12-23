@@ -1,0 +1,10 @@
+version: "2"
+linters:
+  settings:
+    errcheck:
+      exclude-functions:
+        # Rollback adiado: depois do Commit ele é um no-op.
+        - (*database/sql.Tx).Rollback
+  exclusions:
+    # Ignora retornos de fmt.Fprint* e de Close em caminhos onde não há o que fazer.
+    presets: [std-error-handling]

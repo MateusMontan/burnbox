@@ -83,6 +83,10 @@ Fuzzing por minutos é uma amostra, não uma prova: ele deve rodar por mais temp
 - **Carga e concorrência em escala** além dos testes unitários.
 - **Revisão independente** da composição criptográfica.
 
+## Atualização de 2026-12-23
+
+Depois da revisão: o `-race` e o Dockerfile passaram a rodar no CI, o TLS foi testado com certificado autoassinado, entraram golangci-lint, CodeQL e fuzzing semanal. Continuam sem verificação: certificado público em servidor real, prompt de senha em terminal real e revisão independente.
+
 ## Como repetir
 
 ```powershell

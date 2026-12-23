@@ -8,11 +8,11 @@ Você cifra um segredo (senha, token, `.env`) no seu computador, envia só o tex
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-Apache--2.0-blue)](LICENSE)
 
 > ⚠️ **Status: MVP (pré-1.0), sem auditoria externa.**
-> O código tem testes, fuzzing, `govulncheck` e `gosec` limpos e uma [revisão de segurança](docs/SECURITY_REVIEW.md), mas **a revisão foi feita pelo próprio autor** e a composição criptográfica não foi auditada por terceiros. Também ainda não foram validados: TLS com certificado real e o prompt de senha em terminal real. **Não use para proteger segredos reais** até uma release declarar o contrário. Veja [SECURITY.md](SECURITY.md) e o [ROADMAP](docs/ROADMAP.md).
+> O código tem testes, fuzzing, `govulncheck` e `gosec` limpos e uma [revisão de segurança](docs/SECURITY_REVIEW.md), mas **a revisão foi feita pelo próprio autor** e a composição criptográfica não foi auditada por terceiros. Também ainda não foram validados: TLS com certificado público num servidor de verdade e o prompt de senha em terminal real. **Não use para proteger segredos reais** até uma release declarar o contrário. Veja [SECURITY.md](SECURITY.md) e o [ROADMAP](docs/ROADMAP.md).
 
 ## Experimentar (localmente)
 
-Binários prontos (Linux, macOS, Windows) ficam nas [Releases](https://github.com/MateusMontan/burnbox/releases), com `SHA256SUMS`. Ou use Docker: `docker build -t burnbox . && docker run --rm -p 127.0.0.1:8080:8080 -v burnbox-data:/data burnbox`. A API está descrita em [openapi.yaml](openapi.yaml).
+Binários prontos (Linux, macOS, Windows) ficam nas [Releases](https://github.com/MateusMontan/burnbox/releases), com `SHA256SUMS`, SBOM (SPDX) e atestado de procedência a partir da `v0.1.1`, que você confere com `gh attestation verify <arquivo> --repo MateusMontan/burnbox`. Ou use Docker: `docker build -t burnbox . && docker run --rm -p 127.0.0.1:8080:8080 -v burnbox-data:/data burnbox`. A API está descrita em [openapi.yaml](openapi.yaml).
 
 Para compilar, requer Go 1.26 ou superior ([DEVELOPMENT](docs/DEVELOPMENT.md)).
 
