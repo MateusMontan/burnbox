@@ -51,7 +51,8 @@ var (
 
 // Seal cifra plaintext. Gera uma chave nova K e a devolve junto do payload;
 // K deve ir apenas no fragmento do link, nunca para o servidor.
-// Se password não for vazia, ela se torna um segundo fator.
+// Se password não for vazia, ela se torna um segundo fator; é normalizada em
+// Unicode NFC antes de derivar a chave.
 func Seal(plaintext, password []byte) (payload, key []byte, err error) {
 	key = make([]byte, KeySize)
 	if _, err := rand.Read(key); err != nil {
@@ -68,7 +69,9 @@ func Seal(plaintext, password []byte) (payload, key []byte, err error) {
 			return nil, nil, fmt.Errorf("seal: generate salt: %w", err)
 		}
 	}
-	payload, err = seal(plaintext, key, password, salt, nonce)
+	normalized := normalizePassword(password)
+	defer clear(normalized)
+	payload, err = seal(plaintext, key, normalized, salt, nonce)
 	if err != nil {
 		clear(key)
 		return nil, nil, err
@@ -78,7 +81,8 @@ func Seal(plaintext, password []byte) (payload, key []byte, err error) {
 
 // seal é a versão determinística (nonce e salt fornecidos). É NÃO exportada de
 // propósito: em produção o nonce tem de ser sempre aleatório. Os testes e os
-// vetores de teste a usam.
+// vetores de teste a usam. Usa os bytes da senha como recebidos: quem
+// normaliza é Seal.
 func seal(plaintext, key, password, salt, nonce []byte) ([]byte, error) {
 	if len(key) != KeySize {
 		return nil, ErrInvalidKey
@@ -136,7 +140,14 @@ func Open(payload, key, password []byte) ([]byte, error) {
 		pw = nil // senha informada sem necessidade: ignorada
 	}
 
-	encKey, err := deriveKey(key, pw, p.Salt)
+	return withPassword(pw, func(pw []byte) ([]byte, error) {
+		return open(p, key, pw)
+	})
+}
+
+// open decifra com exatamente os bytes de senha recebidos.
+func open(p format.Parsed, key, password []byte) ([]byte, error) {
+	encKey, err := deriveKey(key, password, p.Salt)
 	if err != nil {
 		return nil, err
 	}

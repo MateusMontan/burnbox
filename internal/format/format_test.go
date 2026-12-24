@@ -69,14 +69,23 @@ func TestPaddedLen(t *testing.T) {
 func FuzzParse(f *testing.F) {
 	f.Add(valid(0))
 	f.Add(valid(FlagPassword))
+	// Um payload v2 bem-formado: cabeçalho, id da chave, enc e um bloco cifrado.
+	f.Add(append(RecipientHeader(make([]byte, KeyIDSize)), make([]byte, EncSize+BlockSize+TagSize)...))
 	f.Add([]byte{})
 	f.Fuzz(func(t *testing.T, data []byte) {
 		p, err := Parse(data)
 		if err != nil {
 			return
 		}
-		// Se aceitou, remontar deve dar exatamente a mesma entrada.
-		if !bytes.Equal(Build(p.Flags, p.Salt, p.Nonce, p.Ciphertext), data) {
+		// Se aceitou (v1 ou v2), remontar deve dar exatamente a mesma entrada.
+		var rebuilt []byte
+		if p.Version == VersionRecipient {
+			rebuilt = append(RecipientHeader(p.KeyID), p.Enc...)
+			rebuilt = append(rebuilt, p.Ciphertext...)
+		} else {
+			rebuilt = Build(p.Flags, p.Salt, p.Nonce, p.Ciphertext)
+		}
+		if !bytes.Equal(rebuilt, data) {
 			t.Fatalf("Parse/Build não são inversos para %x", data)
 		}
 	})

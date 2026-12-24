@@ -67,7 +67,7 @@ Fuzzing por minutos é uma amostra, não uma prova: ele deve rodar por mais temp
 |---|---|---|---|
 | R1 | **Esgotamento da cota:** sem `BURNBOX_API_TOKEN`, qualquer um enche o armazenamento (1 GiB padrão) com segredos de 7 dias | É o custo de um serviço aberto; a cota protege o disco, não a disponibilidade | Definir `BURNBOX_API_TOKEN`; reduzir `BURNBOX_MAX_TTL` |
 | R2 | Com 100 mil IPs simultâneos o limitador recusa chaves **novas** | Preferível a estourar a memória; exige um ataque distribuído | Proxy/CDN com proteção contra DDoS na frente |
-| R3 | **Senha sem normalização Unicode:** "é" digitado como um caractere ou como "e" + acento gera bytes diferentes, e portanto chaves diferentes | Normalizar exigiria a dependência `golang.org/x/text` e uma regra no formato v1 já congelado | Decidir para o `v2`; hoje, evitar acentos na senha |
+| R3 | **Corrigido depois da revisão: senha sem normalização Unicode.** "é" digitado como um caractere ou como "e" + acento gerava chaves diferentes | A senha passou a ser normalizada em NFC, com tentativa nos bytes originais para o que já existia | Só resta o caso de um segredo antigo criado com a forma decomposta e digitado com a composta |
 | R4 | O XChaCha20-Poly1305 **não é "key-committing"**: em teoria um payload pode ser fabricado para abrir sob duas chaves | Irrelevante para o modelo de uso (quem cria o payload escolhe o que o destinatário vê de qualquer forma) | Considerar uma construção com compromisso de chave no `v2` |
 | R5 | Senha por `--password-env` fica no ambiente do processo, visível a processos filhos | É o custo de permitir automação sem terminal | Preferir `--password-prompt` |
 | R6 | `--out` segue links simbólicos | É um comando que o usuário aponta de propósito | Aviso na documentação |
@@ -89,7 +89,7 @@ Fuzzing por minutos é uma amostra, não uma prova: ele deve rodar por mais temp
 
 Depois da revisão: o `-race` e o Dockerfile passaram a rodar no CI, o TLS foi testado com certificado autoassinado, entraram golangci-lint, CodeQL e fuzzing semanal. O prompt de senha foi testado manualmente num terminal real no Windows, com o `keygen` (os outros prompts e sistemas não foram). Continuam sem verificação: certificado público em servidor real e revisão independente.
 
-Dos riscos residuais: o formato v2 não resolveu R3 nem R4, que seguem em aberto; a cobertura de R10 era 91% ao fim da Fase 1 e, com o modo destinatário, está em 85%.
+Dos riscos residuais: R3 foi corrigido com a normalização NFC da senha; R4 foi aceito como limitação para a 1.0.0; a cobertura de R10 era 91% ao fim da Fase 1 e, com o modo destinatário, está em 85%.
 
 Esta atualização não é uma nova revisão.
 

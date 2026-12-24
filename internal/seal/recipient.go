@@ -147,6 +147,8 @@ func OpenWith(payload []byte, id Identity) ([]byte, error) {
 // Export serializa a identidade, cifrada com a senha (Argon2id +
 // XChaCha20-Poly1305).
 func (i Identity) Export(password []byte) (string, error) {
+	password = normalizePassword(password)
+	defer clear(password)
 	if len(password) < MinIdentityPassword {
 		return "", ErrWeakPassword
 	}
@@ -183,15 +185,22 @@ func ImportIdentity(s string, password []byte) (Identity, error) {
 	}
 	salt := data[:format.SaltSize]
 	nonce := data[format.SaltSize : format.SaltSize+format.NonceSize]
-	key := argon2.IDKey(password, salt, argonTime, argonMemory, argonThreads, argonKeyLen)
-	defer clear(key)
-	aead, err := chacha20poly1305.NewX(key)
+	sealed := data[format.SaltSize+format.NonceSize:]
+	raw, err := withPassword(password, func(password []byte) ([]byte, error) {
+		key := argon2.IDKey(password, salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+		defer clear(key)
+		aead, err := chacha20poly1305.NewX(key)
+		if err != nil {
+			return nil, fmt.Errorf("seal: new cipher: %w", err)
+		}
+		raw, err := aead.Open(nil, nonce, sealed, []byte(identityAAD))
+		if err != nil {
+			return nil, ErrDecrypt
+		}
+		return raw, nil
+	})
 	if err != nil {
-		return Identity{}, fmt.Errorf("seal: new cipher: %w", err)
-	}
-	raw, err := aead.Open(nil, nonce, data[format.SaltSize+format.NonceSize:], []byte(identityAAD))
-	if err != nil {
-		return Identity{}, ErrDecrypt
+		return Identity{}, err
 	}
 	defer clear(raw)
 	sk, err := kem().NewPrivateKey(raw)
