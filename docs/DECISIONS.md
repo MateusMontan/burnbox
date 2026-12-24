@@ -141,3 +141,17 @@ Formato: Contexto → Decisão → Consequências.
 - Entrega *at-least-once*: o receptor precisa ignorar `event_id` repetido.
 - Com o receptor fora do ar por mais de um minuto, os avisos ficam marcados como falhos e não são reenviados sozinhos.
 - Um receptor lento atrasa os avisos seguintes (até 5 s por tentativa), mas não os bloqueia nem afeta criação e leitura.
+
+## ADR-019: Senha normalizada em Unicode NFC
+
+**Contexto.** A mesma senha com acento pode ser gravada de duas formas (um caractere só, ou letra + acento combinante), que geram chaves diferentes. Quem digitava certo podia receber "senha errada".
+
+**Decisão.**
+- A senha do segredo (v1) e a da identidade são convertidas para NFC antes do Argon2id, com `golang.org/x/text/unicode/norm`.
+- Se a forma NFC falhar e os bytes digitados forem diferentes, a abertura tenta os bytes originais, para não quebrar o que foi criado antes.
+- O compromisso de chave (*key commitment*) fica como está: só quem cria o segredo poderia explorá-lo, e essa pessoa já escolhe o conteúdo.
+
+**Consequências.**
+- Uma dependência a mais, no cliente, e o WebAssembly fica maior.
+- Outra implementação do formato precisa normalizar da mesma forma.
+- Uma senha errada digitada em forma não normalizada custa duas derivações Argon2id.

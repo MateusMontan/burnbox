@@ -10,7 +10,7 @@ A promessa **não** significa que o projeto foi auditado.
 
 ### Formato do segredo (payload)
 
-- **v1** (chave no link): layout, HKDF-SHA256, Argon2id (tempo 3, 64 MiB, 4 threads), XChaCha20-Poly1305, padding em blocos de 256 bytes. Veja [CRYPTOGRAPHY §5](CRYPTOGRAPHY.md#5-formato-do-payload-v1).
+- **v1** (chave no link): layout, HKDF-SHA256, Argon2id (tempo 3, 64 MiB, 4 threads), XChaCha20-Poly1305, padding em blocos de 256 bytes, senha normalizada em Unicode NFC. Veja [CRYPTOGRAPHY §5](CRYPTOGRAPHY.md#5-formato-do-payload-v1).
 - **v2** (chave pública do destinatário): layout e HPKE com ML-KEM-768 + X25519, HKDF-SHA256 e ChaCha20-Poly1305. Veja [modo destinatário](CRYPTOGRAPHY.md#modo-destinatário-formato-v2) e a ressalva [abaixo](#o-que-não-é-garantido).
 
 Uma versão `1.x` mais nova continua abrindo os payloads v1 e v2.
@@ -32,7 +32,7 @@ https://<host>[/prefixo]/s/<id>         v2 (sem chave)
 | Identidade (`.key`) | uma linha: `burnbox-sk1:` + base64url de `salt (16) ‖ nonce (24) ‖ chave privada cifrada`; Argon2id com os parâmetros acima + XChaCha20-Poly1305 |
 | Id da chave e código de conferência | 16 primeiros bytes de `SHA-256("burnbox key id v1" ‖ chave pública)`; o código é o mesmo valor em hexadecimal, em grupos de 4 |
 
-Identidades e chaves públicas criadas na `1.x` continuam funcionando nas versões `1.x` seguintes. A senha da identidade tem no mínimo 8 caracteres.
+Identidades e chaves públicas criadas na `1.x` continuam funcionando nas versões `1.x` seguintes. A senha da identidade é normalizada em Unicode NFC e tem no mínimo 8 bytes depois disso.
 
 ### API REST `/v1`
 

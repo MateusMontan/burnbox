@@ -12,7 +12,7 @@ Todas as versões do formato são identificadas por um byte de versão, para per
 
 ```
 K  = 32 bytes aleatórios (crypto/rand)                      ← "chave do link"
-[opcional] pwKey = Argon2id(senha, salt)                    ← "chave da senha"
+[opcional] pwKey = Argon2id(NFC(senha), salt)               ← "chave da senha"
 encKey = HKDF-SHA256(K [‖ pwKey], salt, info="burnbox v1 enc")
 payload = versão ‖ flags ‖ [salt] ‖ nonce ‖ XChaCha20-Poly1305(encKey, nonce, plaintext_com_padding, AAD)
 link = https://host/s/<id>#<base64url(K)>
@@ -66,6 +66,8 @@ O tamanho do texto cifrado revelaria o tamanho do segredo (uma senha curta é di
 - **Pacote:** `golang.org/x/crypto/argon2`, função `IDKey`.
 - **Parâmetros (v1):** `time=3`, `memory=64 MiB`, `parallelism=4`, saída de 32 bytes, salt de 16 bytes. É o segundo conjunto recomendado pela RFC 9106 para ambientes com menos memória.
 - **Onde roda:** **no cliente**. O servidor nunca recebe a senha.
+- **Normalização:** antes de derivar a chave, a senha é convertida para **Unicode NFC** (`golang.org/x/text/unicode/norm`). Um "é" digitado como um caractere ou como "e" + acento gera a mesma chave. Vale para a senha do segredo e para a senha da identidade. Outra implementação do formato precisa fazer o mesmo.
+  - Segredos e identidades criados antes dessa regra usaram os bytes como digitados. Por isso, se a forma NFC falhar e os bytes digitados forem diferentes, a abertura tenta também os bytes originais. Um segredo antigo criado com a forma decomposta só abre se a senha for digitada dessa mesma forma.
 - **Por que senha, se já existe `K`?** Defesa em profundidade: se o link vazar (chat comprometido, histórico do navegador), a senha, enviada por outro canal, ainda protege o segredo. A força contra adivinhação offline depende da qualidade da senha; Argon2id apenas encarece cada tentativa.
 
 ---
@@ -163,8 +165,7 @@ A **identidade** é guardada em arquivo, cifrada com Argon2id (mesmos parâmetro
 - **Não autentica o remetente.** Quem tem o link pode ter criado o segredo ou apenas o interceptado. Se isso importa, combine o link por um canal autenticado.
 - **Não protege contra quem lê o link antes do destinatário.** Se alguém abrir o link primeiro, o destinatário verá que o segredo já foi consumido, o que é um **sinal de alerta**, não uma prevenção.
 - **Não protege um endpoint comprometido** (malware, keylogger, terminal gravado).
-- **A senha é usada como bytes UTF-8 exatamente como digitada, sem normalização Unicode.** Um "é" digitado como um caractere ou como "e" mais acento gera bytes diferentes e, portanto, uma chave diferente. Hoje, evite acentos em senhas. A normalização era cogitada para o `v2`, mas o formato v2 (modo destinatário, sem senha no segredo) não a trouxe: segue como decisão em aberto para uma versão futura ([SECURITY_REVIEW R3](SECURITY_REVIEW.md#riscos-residuais-conhecidos-e-não-corrigidos)).
-- **O XChaCha20-Poly1305 não é "key-committing":** em teoria dá para fabricar um payload que abre sob duas chaves diferentes. Isso não afeta este modelo de uso (R4). O `v2` não mudou esse ponto (o ChaCha20-Poly1305 usado no HPKE também não é), e a reavaliação segue em aberto.
+- **O XChaCha20-Poly1305 não é "key-committing":** em teoria dá para fabricar um payload que abre sob duas chaves diferentes. Só quem cria o segredo consegue fazer isso, e essa pessoa já escolhe o que o destinatário vê; por isso o formato não muda na 1.0.0 (R4). O `v2` tem a mesma característica (o ChaCha20-Poly1305 usado no HPKE também não é). Reavaliar se surgir um uso em que isso importe, como um mesmo payload para vários destinatários.
 - **Metadados são visíveis ao servidor:** IP, horário, faixa de tamanho, TTL. Veja o [THREAT_MODEL](THREAT_MODEL.md).
 
 ---

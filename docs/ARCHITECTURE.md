@@ -175,6 +175,7 @@ Princípio: **a biblioteca padrão primeiro**. Cada dependência externa aumenta
 | `net/http`, `log/slog`, `encoding/json`, `flag` | stdlib | Servidor, logs, JSON, CLI | `chi`, `gin`, `cobra`: adicionam peso sem necessidade para tão poucas rotas |
 | `golang.org/x/term` | mantida pelo time do Go | Ler a senha no terminal **sem eco** | `bufio` (mostraria a senha na tela) |
 | `golang.org/x/crypto` (`chacha20poly1305`, `argon2`) | mantida pelo time do Go | XChaCha20-Poly1305 e Argon2id | n/a, não estão na stdlib |
+| `golang.org/x/text` (`unicode/norm`) | mantida pelo time do Go | Normalizar a senha em Unicode NFC | Não normalizar (a mesma senha com acento podia falhar) |
 | `modernc.org/sqlite` | externa | SQLite em Go puro (sem CGO) | `mattn/go-sqlite3` (exige compilador C e CGO; complica builds cruzados) |
 
 Ferramentas de desenvolvimento (não entram no binário): `govulncheck`, `golangci-lint`, `gosec`, CodeQL. Veja [DEVELOPMENT](DEVELOPMENT.md).
