@@ -7,7 +7,7 @@
 # ATENÇÃO: o servidor fala HTTP puro aqui. Em produção ponha um proxy com TLS 1.3
 # na frente (ou defina BURNBOX_TLS_CERT/BURNBOX_TLS_KEY).
 
-FROM golang:1.26 AS build
+FROM golang:1.27 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
